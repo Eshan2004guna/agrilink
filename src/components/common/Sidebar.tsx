@@ -12,10 +12,11 @@ import {
   User as UserIcon,
   LogOut,
   Users,
-  Layers,
-  ShieldAlert,
+  BarChart3,
   ShoppingCart,
-  Store
+  Store,
+  Layers,
+  ShieldAlert
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -44,6 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ role }) => {
     { name: 'My Farms', path: '/farmer/farms', icon: Tractor },
     { name: 'My Crops', path: '/farmer/crops', icon: Sprout },
     { name: 'My Products', path: '/farmer/products', icon: Package },
+    { name: 'Yield & Analytics', path: '/farmer/analytics', icon: BarChart3 },
     { name: 'Orders', path: '/farmer/orders', icon: ShoppingBag },
     { name: 'Notifications', path: '/notifications', icon: Bell, badge: unreadCount },
     { name: 'Profile', path: '/profile', icon: UserIcon },

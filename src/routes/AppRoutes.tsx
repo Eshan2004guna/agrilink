@@ -36,6 +36,7 @@ import { AddProductPage } from '../pages/farmer/AddProductPage';
 import { EditProductPage } from '../pages/farmer/EditProductPage';
 import { FarmerOrdersPage } from '../pages/farmer/FarmerOrdersPage';
 import { FarmerOrderDetailsPage } from '../pages/farmer/FarmerOrderDetailsPage';
+import { FarmerAnalyticsPage } from '../pages/farmer/FarmerAnalyticsPage';
 
 // Buyer Pages
 import { BuyerDashboardPage } from '../pages/buyer/BuyerDashboardPage';
@@ -97,6 +98,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/farmer/products" element={<MyProductsPage />} />
         <Route path="/farmer/products/new" element={<AddProductPage />} />
         <Route path="/farmer/products/:id/edit" element={<EditProductPage />} />
+        <Route path="/farmer/analytics" element={<FarmerAnalyticsPage />} />
         <Route path="/farmer/orders" element={<FarmerOrdersPage />} />
         <Route path="/farmer/orders/:id" element={<FarmerOrderDetailsPage />} />
       </Route>

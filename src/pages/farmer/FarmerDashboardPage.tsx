@@ -18,7 +18,8 @@ import {
   ArrowRight,
   Clock,
   TrendingUp,
-  MapPin
+  MapPin,
+  BarChart3
 } from 'lucide-react';
 
 export const FarmerDashboardPage: React.FC = () => {
@@ -164,6 +165,28 @@ export const FarmerDashboardPage: React.FC = () => {
             Track customer orders →
           </Link>
         </div>
+      </div>
+
+      {/* Financial Profitability & Yield Banner Widget */}
+      <div className="bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900 rounded-3xl p-6 text-white border border-emerald-800/80 shadow-md flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="space-y-1.5 text-center md:text-left">
+          <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-800/80 px-2.5 py-0.5 rounded-full border border-emerald-700">
+            <BarChart3 className="w-3.5 h-3.5" /> Financial Intelligence
+          </div>
+          <h3 className="text-xl font-extrabold text-white">Crop Profitability & Yield Efficiency</h3>
+          <p className="text-xs text-slate-300 max-w-xl">
+            Track cultivation costs vs harvest revenue, monitor profit margins, and calculate yield per acre benchmarks across all your crop fields.
+          </p>
+        </div>
+        <Link to="/farmer/analytics">
+          <Button
+            variant="primary"
+            rightIcon={<ArrowRight className="w-4 h-4" />}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold shrink-0 shadow-md"
+          >
+            View Financial Analytics
+          </Button>
+        </Link>
       </div>
 
       {/* Main Grid: Recent Orders + Recent Products */}
