@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { productService } from '../../services/productService';
 import { farmService } from '../../services/farmService';
-import { Farm, Product } from '../../types';
+import { categoryService } from '../../services/categoryService';
+import { Farm, ProductStatus } from '../../types';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
@@ -18,7 +19,9 @@ export const EditProductPage: React.FC = () => {
   const { showToast } = useNotifications();
 
   const [farms, setFarms] = useState<Farm[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -30,6 +33,7 @@ export const EditProductPage: React.FC = () => {
     unit: 'kg',
     farmId: '',
     imageUrl: '',
+    status: 'AVAILABLE' as ProductStatus,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -39,12 +43,17 @@ export const EditProductPage: React.FC = () => {
       if (!id || !user) return;
       setIsLoading(true);
       try {
-        const [prod, farmList] = await Promise.all([
+        const [prod, farmList, cats] = await Promise.all([
           productService.getProductById(id),
           farmService.getFarms(user.id),
+          categoryService.getCategories(),
         ]);
         setFarms(farmList);
-        if (prod) {
+        setCategoryOptions(cats.map((c) => c.name));
+        if (!prod || prod.farmerId !== user.id) {
+          setNotFound(true);
+        } else {
+          setNotFound(false);
           setFormData({
             name: prod.name,
             description: prod.description,
@@ -54,6 +63,7 @@ export const EditProductPage: React.FC = () => {
             unit: prod.unit,
             farmId: prod.farmId,
             imageUrl: prod.imageUrls[0] || '',
+            status: prod.status,
           });
         }
       } catch (err) {
@@ -69,13 +79,26 @@ export const EditProductPage: React.FC = () => {
     return <LoadingSpinner fullPage message="Loading product information..." />;
   }
 
+  if (notFound) {
+    return (
+      <div className="max-w-xl mx-auto py-12 text-center space-y-4">
+        <h2 className="text-xl font-bold text-slate-900">Product Not Found</h2>
+        <p className="text-xs text-slate-500">This product does not exist or you do not have permission to edit it.</p>
+        <Button variant="outline" onClick={() => navigate('/farmer/products')}>
+          Back to My Products
+        </Button>
+      </div>
+    );
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id) return;
 
     const newErrors: Record<string, string> = {};
-    if (!formData.name) newErrors.name = 'Product name is required';
+    if (!formData.name.trim()) newErrors.name = 'Product name is required';
     if (formData.price <= 0) newErrors.price = 'Price must be greater than 0';
+    if (formData.availableQuantity < 0) newErrors.availableQuantity = 'Quantity cannot be negative';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -93,6 +116,7 @@ export const EditProductPage: React.FC = () => {
         unit: formData.unit,
         farmId: formData.farmId,
         imageUrls: [formData.imageUrl],
+        status: formData.status,
       });
 
       showToast('Product updated successfully!', 'success');
@@ -140,11 +164,11 @@ export const EditProductPage: React.FC = () => {
               label="Category"
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              options={['Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
+              options={categoryOptions.length ? categoryOptions : ['Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Input
               label="Price (Rs. LKR)"
               type="number"
@@ -155,6 +179,7 @@ export const EditProductPage: React.FC = () => {
             <Input
               label="Available Stock"
               type="number"
+              min="0"
               value={formData.availableQuantity}
               onChange={(e) => setFormData({ ...formData, availableQuantity: Number(e.target.value) })}
               required
@@ -164,6 +189,12 @@ export const EditProductPage: React.FC = () => {
               value={formData.unit}
               onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
               options={['kg', 'Packs', 'Pieces', 'Metric Tons', 'Bundles']}
+            />
+            <Select
+              label="Listing Status"
+              value={formData.status}
+              onChange={(e) => setFormData({ ...formData, status: e.target.value as ProductStatus })}
+              options={['AVAILABLE', 'OUT_OF_STOCK', 'ARCHIVED']}
             />
           </div>
 

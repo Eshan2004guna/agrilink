@@ -21,6 +21,7 @@ export const FarmCard: React.FC<FarmCardProps> = ({
         <img
           src={farm.imageUrl}
           alt={farm.name}
+          loading="lazy"
           className="w-full h-full object-cover"
         />
         <div className="absolute top-3 left-3 bg-emerald-950/80 backdrop-blur-xs text-white text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">

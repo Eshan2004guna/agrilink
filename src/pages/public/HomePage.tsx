@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Sprout,
-  ShoppingBag,
   Tractor,
   ArrowRight,
   CheckCircle2,
@@ -16,8 +15,7 @@ import {
   Store,
   Award,
   Star,
-  MapPin,
-  Quote
+  MapPin
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { ProductCard } from '../../components/marketplace/ProductCard';
@@ -29,10 +27,10 @@ export const HomePage: React.FC = () => {
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   const handleMarketplaceAccess = (targetPath: string = '/marketplace') => {
-    if (!isAuthenticated || role !== 'BUYER') {
+    if (!isAuthenticated) {
       navigate('/login', { state: { from: { pathname: targetPath } } });
     } else {
       navigate(targetPath);
@@ -42,7 +40,7 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     const loadFeatured = async () => {
       try {
-        const data = await productService.getProducts({ isFeatured: true });
+        const data = await productService.getProducts({ isFeatured: true, excludeArchived: true });
         setFeaturedProducts(data.slice(0, 4));
       } catch (err) {
         console.error(err);
@@ -56,12 +54,12 @@ export const HomePage: React.FC = () => {
   return (
     <div className="space-y-12 md:space-y-20 pb-16 bg-slate-50/50">
       {/* Rich Dual-Tone Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950 text-white pt-12 pb-24 lg:pb-32 px-4 sm:px-6 lg:px-8 border-b border-emerald-900/60">
+      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950 text-white pt-14 pb-24 lg:pb-32 border-b border-emerald-900/60">
         {/* Ambient Glowing Background Accents */}
         <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/4 w-[400px] h-[400px] bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
+        <div className="agri-container grid grid-cols-1 lg:grid-cols-12 gap-12 xl:gap-16 items-center relative z-10">
           {/* Left Column Text & Actions */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-800/80 border border-emerald-700/60 text-emerald-300 text-xs font-bold tracking-wide uppercase backdrop-blur-md">
@@ -108,34 +106,34 @@ export const HomePage: React.FC = () => {
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Browse Popular Produce</div>
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
                 <button
-                  onClick={() => handleMarketplaceAccess('/marketplace')}
-                  className="px-3 py-1 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors"
+                  onClick={() => handleMarketplaceAccess('/marketplace?category=Vegetables')}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors cursor-pointer"
                 >
-                  🥦 Vegetables
+                  Vegetables
                 </button>
                 <button
-                  onClick={() => handleMarketplaceAccess('/marketplace')}
-                  className="px-3 py-1 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors"
+                  onClick={() => handleMarketplaceAccess('/marketplace?category=Spices+%26+Herbs')}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors cursor-pointer"
                 >
-                  🌶️ Ceylon Spices
+                  Ceylon Spices
                 </button>
                 <button
-                  onClick={() => handleMarketplaceAccess('/marketplace')}
-                  className="px-3 py-1 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors"
+                  onClick={() => handleMarketplaceAccess('/marketplace?category=Grains+%26+Rice')}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors cursor-pointer"
                 >
-                  🌾 Rice & Grains
+                  Rice & Grains
                 </button>
                 <button
-                  onClick={() => handleMarketplaceAccess('/marketplace')}
-                  className="px-3 py-1 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors"
+                  onClick={() => handleMarketplaceAccess('/marketplace?category=Fruits')}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors cursor-pointer"
                 >
-                  🍌 Fruits
+                  Fruits
                 </button>
                 <button
-                  onClick={() => handleMarketplaceAccess('/marketplace')}
-                  className="px-3 py-1 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors"
+                  onClick={() => handleMarketplaceAccess('/marketplace?category=Tea+%26+Beverage')}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-200 text-xs font-medium transition-colors cursor-pointer"
                 >
-                  🍃 Ceylon Teas
+                  Ceylon Teas
                 </button>
               </div>
             </div>
@@ -190,7 +188,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Trust & Statistics Strip (Overlapping the Hero) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 lg:-mt-16 relative z-20">
+      <section className="agri-container -mt-12 lg:-mt-16 relative z-20">
         <div className="bg-white/95 backdrop-blur-lg rounded-2xl border border-slate-200/90 shadow-xl p-5 md:p-6 grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
           <div className="flex items-center gap-3 pt-2 sm:pt-0 sm:px-2">
             <div className="w-9.5 h-9.5 rounded-xl bg-emerald-100/90 text-emerald-700 flex items-center justify-center shrink-0">
@@ -234,18 +232,18 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Live Market Price Index Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Market Price Reference Index Banner */}
+      <section className="agri-container">
         <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 p-6 sm:p-8 rounded-3xl text-white flex flex-col md:flex-row items-center justify-between gap-6 border border-emerald-900/80 shadow-lg">
           <div className="space-y-2 text-center md:text-left">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-900/80 text-emerald-300 text-xs font-bold uppercase border border-emerald-700">
-              <BarChart3 className="w-3.5 h-3.5 text-emerald-400" /> Live Daily Index
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-900/80 text-amber-300 text-xs font-bold uppercase border border-emerald-700">
+              <BarChart3 className="w-3.5 h-3.5 text-emerald-400" /> Reference Price Index (Demo)
             </div>
             <h3 className="text-xl sm:text-2xl font-extrabold text-white">
               Sri Lanka Dedicated Economic Centre Rates
             </h3>
-            <p className="text-xs text-slate-300 max-w-xl">
-              Track daily wholesale prices at Dambulla, Keppetipola, Jaffna & Peliyagoda hubs. Save 15-25% buying direct from farmers.
+            <p className="text-sm text-slate-300 max-w-2xl">
+              Explore sample wholesale price comparisons for Dambulla, Keppetipola, Jaffna & Peliyagoda hubs alongside direct AgriLink farm rates.
             </p>
           </div>
           <Link to="/market-prices">
@@ -254,14 +252,14 @@ export const HomePage: React.FC = () => {
               rightIcon={<ArrowRight className="w-4 h-4" />}
               className="bg-emerald-600 hover:bg-emerald-500 shadow-md shrink-0 whitespace-nowrap"
             >
-              View Live Market Rates
+              View Market Rates
             </Button>
           </Link>
         </div>
       </section>
 
       {/* Features Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      <section className="agri-container space-y-10">
         <div className="text-center max-w-2xl mx-auto space-y-2.5">
           <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Platform Features</span>
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">
@@ -328,8 +326,8 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* How It Works Section */}
-      <section className="bg-emerald-50/70 py-16 px-4 sm:px-6 lg:px-8 border-y border-emerald-100">
-        <div className="max-w-7xl mx-auto space-y-12">
+      <section className="bg-emerald-50/70 py-16 border-y border-emerald-100">
+        <div className="agri-container space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">Simple Step-by-Step Flow</span>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">
@@ -387,7 +385,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Featured Products Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <section className="agri-container space-y-8">
         <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 block mb-1">Direct Marketplace</span>
@@ -423,7 +421,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Local Farmer Spotlight / Story Card Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="agri-container">
         <div className="bg-gradient-to-br from-emerald-900 via-emerald-950 to-slate-900 rounded-3xl p-6 sm:p-10 md:p-12 text-white shadow-xl relative overflow-hidden border border-emerald-800/80">
           {/* Decorative Glow Blob */}
           <div className="absolute -top-24 -right-24 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -511,7 +509,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Why Choose AgriLink Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="agri-container">
         <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 md:p-12 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Left Visual Image */}
           <div className="lg:col-span-5 relative">
@@ -582,7 +580,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Final Call to Action Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="agri-container">
         <div className="bg-emerald-900 rounded-3xl p-8 sm:p-12 text-white flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-700/30 rounded-full blur-3xl pointer-events-none" />
 

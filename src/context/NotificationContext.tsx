@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Notification } from '../types';
 import { notificationService } from '../services/notificationService';
 import { useAuth } from './AuthContext';
@@ -27,8 +27,13 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [toasts, setToasts] = useState<ToastAlert[]>([]);
+  const toastCounterRef = useRef(0);
 
-  const refreshNotifications = async () => {
+  const removeToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
     if (!user) {
       setNotifications([]);
       return;
@@ -39,23 +44,36 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } catch (err) {
       console.error('Failed to load notifications:', err);
     }
-  };
-
-  useEffect(() => {
-    refreshNotifications();
   }, [user]);
 
-  const showToast = (message: string, type: 'success' | 'error' | 'info' | 'warning' = 'success') => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      if (!user) {
+        if (active) setNotifications([]);
+        return;
+      }
+      try {
+        const data = await notificationService.getNotifications(user.id);
+        if (active) setNotifications(data);
+      } catch (err) {
+        console.error('Failed to load notifications:', err);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' | 'warning' = 'success') => {
+    toastCounterRef.current += 1;
+    const id = `toast-${toastCounterRef.current}`;
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       removeToast(id);
     }, 4000);
-  };
-
-  const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, [removeToast]);
 
   const markAsRead = async (id: string) => {
     await notificationService.markAsRead(id);

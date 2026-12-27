@@ -1,14 +1,20 @@
 import { INITIAL_USERS, INITIAL_FARMS, INITIAL_CROPS, INITIAL_PRODUCTS, INITIAL_CATEGORIES, INITIAL_ORDERS, INITIAL_NOTIFICATIONS } from '../mock/initialData';
-import { User, Farm, Crop, Product, Category, Order, Notification } from '../types';
 
 const STORAGE_KEYS = {
   USERS: 'agrilink_users',
+  CREDENTIALS: 'agrilink_credentials',
   FARMS: 'agrilink_farms',
   CROPS: 'agrilink_crops',
   PRODUCTS: 'agrilink_products',
   CATEGORIES: 'agrilink_categories',
   ORDERS: 'agrilink_orders',
   NOTIFICATIONS: 'agrilink_notifications',
+  MARKET_PRICES: 'agrilink_market_prices',
+  FAVORITES: 'agrilink_favorites',
+  REVIEWS: 'agrilink_reviews',
+  ACTIVITY_LOGS: 'agrilink_activity_logs',
+  EXPENSES: 'agrilink_expenses',
+  CROP_SUMMARIES: 'agrilink_crop_summaries',
   CURRENT_USER: 'agrilink_current_user',
   CART: 'agrilink_cart',
 };
@@ -16,6 +22,13 @@ const STORAGE_KEYS = {
 export const initializeStorage = () => {
   if (!localStorage.getItem(STORAGE_KEYS.USERS)) {
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(INITIAL_USERS));
+  }
+  if (!localStorage.getItem(STORAGE_KEYS.CREDENTIALS)) {
+    const defaultCreds: Record<string, string> = {};
+    INITIAL_USERS.forEach((u) => {
+      defaultCreds[u.email.toLowerCase()] = 'password123';
+    });
+    localStorage.setItem(STORAGE_KEYS.CREDENTIALS, JSON.stringify(defaultCreds));
   }
   if (!localStorage.getItem(STORAGE_KEYS.FARMS)) {
     localStorage.setItem(STORAGE_KEYS.FARMS, JSON.stringify(INITIAL_FARMS));

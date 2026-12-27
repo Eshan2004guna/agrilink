@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/orderService';
-import { Order, OrderStatus } from '../../types';
+import { Order } from '../../types';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
 import { SearchBar } from '../../components/marketplace/SearchBar';
 import { Select } from '../../components/common/Select';
@@ -10,7 +10,7 @@ import { Button } from '../../components/common/Button';
 import { Pagination } from '../../components/common/Pagination';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { EmptyState } from '../../components/feedback/EmptyState';
-import { ShoppingBag, Eye, Calendar, User } from 'lucide-react';
+import { ShoppingBag, Eye } from 'lucide-react';
 
 export const FarmerOrdersPage: React.FC = () => {
   const { user } = useAuth();
@@ -39,6 +39,10 @@ export const FarmerOrdersPage: React.FC = () => {
   useEffect(() => {
     loadOrders();
   }, [user]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedStatus]);
 
   const filteredOrders = orders.filter((o) => {
     const matchesSearch =

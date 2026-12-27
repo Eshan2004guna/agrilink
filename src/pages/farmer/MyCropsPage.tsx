@@ -11,7 +11,7 @@ import { Button } from '../../components/common/Button';
 import { Pagination } from '../../components/common/Pagination';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { EmptyState } from '../../components/feedback/EmptyState';
-import { Sprout, Plus, Calendar, Layers, Trash2 } from 'lucide-react';
+import { Sprout, Plus, Trash2 } from 'lucide-react';
 import { useNotifications } from '../../context/NotificationContext';
 import { ConfirmationDialog } from '../../components/common/ConfirmationDialog';
 
@@ -56,6 +56,10 @@ export const MyCropsPage: React.FC = () => {
     loadData();
   }, [user]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedFarm, selectedStatus]);
+
   const filteredCrops = crops.filter((c) => {
     const matchesSearch =
       c.cropName.toLowerCase().includes(search.toLowerCase()) ||
@@ -68,6 +72,16 @@ export const MyCropsPage: React.FC = () => {
 
   const totalPages = Math.ceil(filteredCrops.length / itemsPerPage);
   const paginatedCrops = filteredCrops.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  const handleStatusChange = async (cropId: string, nextStatus: CropStatus) => {
+    try {
+      const updated = await cropService.updateCrop(cropId, { status: nextStatus });
+      setCrops((prev) => prev.map((c) => (c.id === cropId ? updated : c)));
+      showToast(`Crop status updated to ${nextStatus.replace(/_/g, ' ')}`, 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update crop status', 'error');
+    }
+  };
 
   const handleDeleteConfirm = async () => {
     if (!deleteTargetId) return;
@@ -170,7 +184,21 @@ export const MyCropsPage: React.FC = () => {
                     <td className="py-4 font-semibold text-slate-900">{crop.expectedHarvestDate}</td>
                     <td className="py-4 font-extrabold text-emerald-700">{crop.quantity} {crop.unit}</td>
                     <td className="py-4">
-                      <CropStatusBadge status={crop.status} />
+                      <div className="flex flex-col gap-1.5 items-start">
+                        <CropStatusBadge status={crop.status} />
+                        <select
+                          aria-label={`Update status for ${crop.cropName}`}
+                          value={crop.status}
+                          onChange={(e) => handleStatusChange(crop.id, e.target.value as CropStatus)}
+                          className="text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        >
+                          <option value="PLANNED">PLANNED</option>
+                          <option value="PLANTED">PLANTED</option>
+                          <option value="GROWING">GROWING</option>
+                          <option value="READY_FOR_HARVEST">READY_FOR_HARVEST</option>
+                          <option value="HARVESTED">HARVESTED</option>
+                        </select>
+                      </div>
                     </td>
                     <td className="py-4 text-right">
                       <button

@@ -5,7 +5,11 @@ import {
   CropFinancialSummary,
   ExpenseItem,
 } from '../../services/farmerAnalyticsService';
+import { orderService } from '../../services/orderService';
+import { useAuth } from '../../context/AuthContext';
+import { Order } from '../../types';
 import { LogExpenseModal } from '../../components/farmer/LogExpenseModal';
+import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { Button } from '../../components/common/Button';
 import {
   TrendingUp,
@@ -17,30 +21,32 @@ import {
   Award,
   ArrowUpRight,
   ShieldCheck,
-  Tag,
   Receipt,
-  Layers,
   Sparkles
 } from 'lucide-react';
 
 export const FarmerAnalyticsPage: React.FC = () => {
+  const { user } = useAuth();
   const [overview, setOverview] = useState<FinancialOverview | null>(null);
   const [crops, setCrops] = useState<CropFinancialSummary[]>([]);
   const [expenseLogs, setExpenseLogs] = useState<ExpenseItem[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
 
   const loadAnalyticsData = async () => {
     setIsLoading(true);
     try {
-      const [ovData, cropData, expData] = await Promise.all([
-        farmerAnalyticsService.getFinancialOverview(),
-        farmerAnalyticsService.getCropSummaries(),
-        farmerAnalyticsService.getExpenseLogs(),
+      const [ovData, cropData, expData, orderData] = await Promise.all([
+        farmerAnalyticsService.getFinancialOverview(user?.id),
+        farmerAnalyticsService.getCropSummaries(user?.id),
+        farmerAnalyticsService.getExpenseLogs(user?.id),
+        user ? orderService.getOrders('FARMER', user.id) : Promise.resolve([]),
       ]);
       setOverview(ovData);
       setCrops(cropData);
       setExpenseLogs(expData);
+      setOrders(orderData);
     } catch (err) {
       console.error('Failed to load farmer analytics:', err);
     } finally {
@@ -50,7 +56,18 @@ export const FarmerAnalyticsPage: React.FC = () => {
 
   useEffect(() => {
     loadAnalyticsData();
-  }, []);
+  }, [user]);
+
+  const activeOrders = orders.filter((o) => o.status !== 'CANCELLED');
+  const orderRevenue = activeOrders.reduce((sum, o) => {
+    const farmerItems = user ? o.items.filter((i) => i.farmerId === user.id) : o.items;
+    return sum + farmerItems.reduce((s, item) => s + item.price * item.quantity, 0);
+  }, 0);
+  const deliveredOrdersCount = orders.filter((o) => o.status === 'DELIVERED').length;
+
+  if (isLoading) {
+    return <LoadingSpinner fullPage message="Loading yield & financial analytics..." />;
+  }
 
   return (
     <div className="space-y-8 pb-12">
@@ -77,6 +94,23 @@ export const FarmerAnalyticsPage: React.FC = () => {
         >
           Log Cultivation Expense
         </Button>
+      </div>
+
+      {/* Actual Marketplace Sales Summary (from local orders) */}
+      <div className="bg-white rounded-2xl border border-emerald-200 p-5 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">Marketplace Order Sales</span>
+          <div className="text-2xl font-black text-slate-900 mt-0.5">Rs. {orderRevenue.toLocaleString()}</div>
+          <span className="text-xs text-slate-500">From your {activeOrders.length} non-cancelled order(s)</span>
+        </div>
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Delivered Orders</span>
+          <div className="text-xl font-extrabold text-emerald-700 mt-0.5">{deliveredOrdersCount}</div>
+          <span className="text-xs text-slate-500">Out of {orders.length} total order(s)</span>
+        </div>
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+          <strong>Note:</strong> Crop revenue/yield cards below use <strong>sample demo baselines</strong> combined with your saved expense logs.
+        </div>
       </div>
 
       {/* Top 4 Financial Metric Cards */}
@@ -155,6 +189,11 @@ export const FarmerAnalyticsPage: React.FC = () => {
           <span>Profitability & Yield Efficiency per Crop</span>
         </h2>
 
+        {crops.length === 0 ? (
+          <div className="bg-white p-8 rounded-2xl border border-dashed border-slate-200 text-center text-sm text-slate-500">
+            No crop financial records found for your account yet. Start logging cultivation expenses or adding crops to track profitability.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {crops.map((crop) => {
             const yieldDiff = crop.yieldPerAcreKg - crop.districtAverageYieldKg;
@@ -215,6 +254,7 @@ export const FarmerAnalyticsPage: React.FC = () => {
             );
           })}
         </div>
+        )}
       </div>
 
       {/* Expense Logs Table */}
@@ -265,6 +305,7 @@ export const FarmerAnalyticsPage: React.FC = () => {
       <LogExpenseModal
         isOpen={isLogModalOpen}
         onClose={() => setIsLogModalOpen(false)}
+        farmerId={user?.id || ''}
         crops={crops.map((c) => ({ id: c.cropId, name: c.cropName }))}
         onExpenseAdded={loadAnalyticsData}
       />

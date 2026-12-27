@@ -61,12 +61,17 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
     setIsLoading(true);
     setError(null);
     try {
-      // Simulate checking email existence
+      const exists = await authService.checkEmailExists(targetEmail);
+      if (!exists) {
+        setError('No account registered with this email address.');
+        return;
+      }
       const code = Math.floor(100000 + Math.random() * 900000).toString();
       setGeneratedOtp(code);
+      setOtp(['', '', '', '', '', '']);
       setResendTimer(30);
       setStep(2);
-      showToast(`A 6-digit verification code has been sent to ${targetEmail}.`, 'success');
+      showToast(`Demo OTP sent to ${targetEmail}: ${code}`, 'info');
     } catch (err: any) {
       setError(err.message || 'Failed to send verification email.');
     } finally {
@@ -240,10 +245,10 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
             {/* Verification Status Banner */}
             <div className="bg-emerald-50/80 border border-emerald-200 p-3.5 rounded-xl text-center space-y-1">
               <span className="text-xs font-bold text-emerald-900 block">
-                Verification Code Sent
+                Verification Code Sent (Demo Mode)
               </span>
               <p className="text-[11px] text-emerald-700">
-                Please check your email inbox and enter the 6-digit code below.
+                No email server is connected. Use this demo code: <strong className="font-mono text-sm tracking-widest text-emerald-950">{generatedOtp}</strong>
               </p>
             </div>
 

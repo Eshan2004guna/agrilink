@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { productService } from '../../services/productService';
 import { farmService } from '../../services/farmService';
+import { categoryService } from '../../services/categoryService';
 import { Farm } from '../../types';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
@@ -16,6 +17,7 @@ export const AddProductPage: React.FC = () => {
   const { showToast } = useNotifications();
 
   const [farms, setFarms] = useState<Farm[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -42,10 +44,17 @@ export const AddProductPage: React.FC = () => {
     const loadFarms = async () => {
       if (!user) return;
       try {
-        const data = await farmService.getFarms(user.id);
+        const [data, cats] = await Promise.all([
+          farmService.getFarms(user.id),
+          categoryService.getCategories(),
+        ]);
         setFarms(data);
+        setCategoryOptions(cats.map((c) => c.name));
         if (data.length > 0) {
           setFormData((prev) => ({ ...prev, farmId: data[0].id }));
+        }
+        if (cats.length > 0) {
+          setFormData((prev) => ({ ...prev, category: cats[0].name }));
         }
       } catch (err) {
         console.error(err);
@@ -110,6 +119,14 @@ export const AddProductPage: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
+          {farms.length === 0 && (
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold">You need to register a farm before listing products.</span>
+              <Button variant="secondary" size="sm" type="button" onClick={() => navigate('/farmer/farms/new')}>
+                Add Farm First
+              </Button>
+            </div>
+          )}
           <Input
             label="Product Name"
             placeholder="e.g. Organic Fresh Nuwara Eliya Carrots"
@@ -132,7 +149,7 @@ export const AddProductPage: React.FC = () => {
               label="Category"
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              options={['Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
+              options={categoryOptions.length ? categoryOptions : ['Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
             />
           </div>
 

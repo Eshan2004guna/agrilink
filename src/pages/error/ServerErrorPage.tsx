@@ -1,10 +1,8 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/common/Button';
-import { ServerCrash, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 
 export const ServerErrorPage: React.FC = () => {
-  const navigate = useNavigate();
 
   return (
     <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-4 space-y-4">

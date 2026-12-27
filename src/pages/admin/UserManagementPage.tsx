@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { userService } from '../../services/userService';
-import { User, UserRole, UserStatus } from '../../types';
+import { activityLogService } from '../../services/activityLogService';
+import { useAuth } from '../../context/AuthContext';
+import { User, UserStatus } from '../../types';
 import { SearchBar } from '../../components/marketplace/SearchBar';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
@@ -10,10 +12,11 @@ import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ConfirmationDialog } from '../../components/common/ConfirmationDialog';
 import { useNotifications } from '../../context/NotificationContext';
-import { Users, UserCheck, UserX, Shield, Tractor } from 'lucide-react';
+import { Users } from 'lucide-react';
 
 export const UserManagementPage: React.FC = () => {
   const [searchParams] = useSearchParams();
+  const { user: currentAdmin } = useAuth();
   const initialRoleParam = searchParams.get('role') || 'All Roles';
   const { showToast } = useNotifications();
 
@@ -47,6 +50,15 @@ export const UserManagementPage: React.FC = () => {
     loadUsers();
   }, []);
 
+  useEffect(() => {
+    setSelectedRole(searchParams.get('role') || 'All Roles');
+    setCurrentPage(1);
+  }, [searchParams]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedRole, selectedStatus]);
+
   const filteredUsers = users.filter((u) => {
     const matchesSearch =
       `${u.firstName} ${u.lastName}`.toLowerCase().includes(search.toLowerCase()) ||
@@ -66,6 +78,13 @@ export const UserManagementPage: React.FC = () => {
     setIsUpdatingStatus(true);
     try {
       await userService.updateUserStatus(targetUser.id, nextStatus);
+      activityLogService.log({
+        actorName: currentAdmin ? `${currentAdmin.firstName} ${currentAdmin.lastName}` : 'Admin',
+        actorRole: 'ADMIN',
+        action: nextStatus === 'SUSPENDED' ? 'Suspended user' : 'Activated user',
+        details: `${targetUser.firstName} ${targetUser.lastName} (${targetUser.email})`,
+        category: 'USER',
+      });
       showToast(`User account status updated to ${nextStatus}`, 'success');
       setTargetUser(null);
       loadUsers();

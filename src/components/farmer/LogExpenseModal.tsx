@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
 import { Input } from '../common/Input';
 import { Button } from '../common/Button';
 import { useNotifications } from '../../context/NotificationContext';
 import { farmerAnalyticsService, ExpenseCategory } from '../../services/farmerAnalyticsService';
-import { DollarSign, Tag, Calendar, FileText, CheckCircle2, Sprout } from 'lucide-react';
+import { DollarSign, CheckCircle2 } from 'lucide-react';
 
 interface LogExpenseModalProps {
   isOpen: boolean;
   onClose: () => void;
+  farmerId: string;
   crops: Array<{ id: string; name: string }>;
   onExpenseAdded: () => void;
 }
@@ -16,12 +17,19 @@ interface LogExpenseModalProps {
 export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
   isOpen,
   onClose,
+  farmerId,
   crops,
   onExpenseAdded,
 }) => {
   const { showToast } = useNotifications();
 
   const [selectedCropId, setSelectedCropId] = useState(crops[0]?.id || 'crop-1');
+
+  useEffect(() => {
+    if (isOpen && crops.length > 0 && !crops.some((c) => c.id === selectedCropId)) {
+      setSelectedCropId(crops[0].id);
+    }
+  }, [isOpen, crops, selectedCropId]);
   const [category, setCategory] = useState<ExpenseCategory>('Seeds & Fertilizer');
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
@@ -48,6 +56,7 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
     setError(null);
     try {
       await farmerAnalyticsService.addExpenseLog({
+        farmerId,
         cropId: matchedCrop.id,
         cropName: matchedCrop.name,
         category,

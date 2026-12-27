@@ -1,9 +1,9 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/feedback/EmptyState';
-import { ShoppingBag, Trash2, Minus, Plus, ArrowRight, Store } from 'lucide-react';
+import { ShoppingBag, Trash2, Minus, Plus, ArrowRight } from 'lucide-react';
 
 export const ShoppingCartPage: React.FC = () => {
   const { cart, removeFromCart, updateQuantity, subtotal, totalItems, clearCart } = useCart();
@@ -24,7 +24,7 @@ export const ShoppingCartPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="agri-container py-8 lg:py-10 space-y-8">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-4">
         <div>

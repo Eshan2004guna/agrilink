@@ -44,7 +44,7 @@ export const Button: React.FC<ButtonProps> = ({
       {...props}
     >
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin text-current" /> : leftIcon}
-      <span>{children}</span>
+      {children ? <span>{children}</span> : null}
       {!isLoading && rightIcon}
     </button>
   );

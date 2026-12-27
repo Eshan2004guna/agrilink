@@ -68,7 +68,7 @@ export const INITIAL_FARMS: Farm[] = [
     imageUrl: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&q=80&w=800',
     farmerId: 'user-farmer-1',
     farmerName: 'Kamal Perera',
-    cropCount: 4,
+    cropCount: 2,
     createdAt: '2025-01-20'
   },
   {
@@ -83,7 +83,7 @@ export const INITIAL_FARMS: Farm[] = [
     imageUrl: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb16655?auto=format&fit=crop&q=80&w=800',
     farmerId: 'user-farmer-2',
     farmerName: 'Saman Kumara',
-    cropCount: 3,
+    cropCount: 1,
     createdAt: '2025-02-05'
   },
   {
@@ -98,7 +98,7 @@ export const INITIAL_FARMS: Farm[] = [
     imageUrl: 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&q=80&w=800',
     farmerId: 'user-farmer-1',
     farmerName: 'Kamal Perera',
-    cropCount: 3,
+    cropCount: 2,
     createdAt: '2025-02-18'
   }
 ];
@@ -182,42 +182,42 @@ export const INITIAL_CATEGORIES: Category[] = [
     name: 'Vegetables',
     description: 'Fresh upcountry and lowcountry vegetables harvested daily.',
     iconName: 'Carrot',
-    productCount: 18
+    productCount: 3
   },
   {
     id: 'cat-2',
     name: 'Fruits',
     description: 'Tropical and highland Sri Lankan fruits bursting with natural sweetness.',
     iconName: 'Apple',
-    productCount: 14
+    productCount: 0
   },
   {
     id: 'cat-3',
     name: 'Spices & Herbs',
     description: 'Authentic Ceylon cinnamon, cardamom, black pepper, and curry leaves.',
     iconName: 'Sparkles',
-    productCount: 10
+    productCount: 1
   },
   {
     id: 'cat-4',
     name: 'Grains & Rice',
     description: 'Traditional Sri Lankan rice varieties including Red Raw, Samba, and Suwandel.',
     iconName: 'Wheat',
-    productCount: 8
+    productCount: 0
   },
   {
     id: 'cat-5',
     name: 'Coconut Products',
     description: 'Fresh coconuts, king coconuts, virgin coconut oil, and coconut jaggery.',
     iconName: 'TreePalm',
-    productCount: 6
+    productCount: 1
   },
   {
     id: 'cat-6',
     name: 'Tea & Beverage',
     description: 'Pure Ceylon single-origin tea leaves and herbal infusions.',
     iconName: 'Coffee',
-    productCount: 5
+    productCount: 1
   }
 ];
 

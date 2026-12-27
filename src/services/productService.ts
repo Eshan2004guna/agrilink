@@ -1,4 +1,4 @@
-import { Product, ProductStatus } from '../types';
+import { Product, Farm } from '../types';
 import { getStoredData, setStoredData, STORAGE_KEYS } from '../utils/storage';
 
 export const productService = {
@@ -11,10 +11,14 @@ export const productService = {
     farmerId?: string;
     sort?: string;
     isFeatured?: boolean;
+    excludeArchived?: boolean;
   }): Promise<Product[]> {
     await new Promise((resolve) => setTimeout(resolve, 200));
     let products = getStoredData<Product[]>(STORAGE_KEYS.PRODUCTS, []);
 
+    if (params?.excludeArchived) {
+      products = products.filter((p) => p.status !== 'ARCHIVED');
+    }
     if (params?.farmerId) {
       products = products.filter((p) => p.farmerId === params.farmerId);
     }
@@ -25,11 +29,12 @@ export const productService = {
       products = products.filter((p) => p.district.toLowerCase() === params.district!.toLowerCase());
     }
     if (params?.search) {
-      const query = params.search.toLowerCase();
+      const query = params.search.trim().toLowerCase();
       products = products.filter(
         (p) =>
           p.name.toLowerCase().includes(query) ||
           p.description.toLowerCase().includes(query) ||
+          p.category.toLowerCase().includes(query) ||
           p.farmerName.toLowerCase().includes(query) ||
           p.district.toLowerCase().includes(query)
       );
@@ -74,13 +79,13 @@ export const productService = {
   }): Promise<Product> {
     await new Promise((resolve) => setTimeout(resolve, 300));
     const products = getStoredData<Product[]>(STORAGE_KEYS.PRODUCTS, []);
-    const farms = getStoredData<any[]>(STORAGE_KEYS.FARMS, []);
+    const farms = getStoredData<Farm[]>(STORAGE_KEYS.FARMS, []);
     const farm = farms.find((f) => f.id === data.farmId);
 
     const newProduct: Product = {
       id: `prod-${Date.now()}`,
-      name: data.name,
-      description: data.description,
+      name: data.name.trim(),
+      description: data.description.trim(),
       category: data.category,
       price: data.price,
       availableQuantity: data.availableQuantity,
@@ -92,7 +97,7 @@ export const productService = {
       district: farm ? farm.district : 'Nuwara Eliya',
       location: farm ? `${farm.city}, ${farm.district}` : 'Nuwara Eliya',
       imageUrls: data.imageUrls?.length ? data.imageUrls : ['https://images.unsplash.com/photo-1598170845058-12ef4a457939?auto=format&fit=crop&q=80&w=800'],
-      status: 'AVAILABLE',
+      status: data.availableQuantity > 0 ? 'AVAILABLE' : 'OUT_OF_STOCK',
       rating: 5.0,
       createdAt: new Date().toISOString().split('T')[0],
     };
@@ -108,7 +113,30 @@ export const productService = {
     const idx = products.findIndex((p) => p.id === id);
     if (idx === -1) throw new Error('Product not found');
 
-    const updated = { ...products[idx], ...updates };
+    const current = products[idx];
+    let farmMeta: Partial<Product> = {};
+    if (updates.farmId && updates.farmId !== current.farmId) {
+      const farms = getStoredData<Farm[]>(STORAGE_KEYS.FARMS, []);
+      const farm = farms.find((f) => f.id === updates.farmId);
+      if (farm) {
+        farmMeta = {
+          farmName: farm.name,
+          district: farm.district,
+          location: `${farm.city}, ${farm.district}`,
+        };
+      }
+    }
+
+    const updated: Product = { ...current, ...farmMeta, ...updates };
+    if (updates.availableQuantity !== undefined && updates.status === undefined) {
+      if (updated.availableQuantity <= 0 && updated.status !== 'ARCHIVED') {
+        updated.availableQuantity = 0;
+        updated.status = 'OUT_OF_STOCK';
+      } else if (updated.availableQuantity > 0 && updated.status === 'OUT_OF_STOCK') {
+        updated.status = 'AVAILABLE';
+      }
+    }
+
     products[idx] = updated;
     setStoredData(STORAGE_KEYS.PRODUCTS, products);
     return updated;

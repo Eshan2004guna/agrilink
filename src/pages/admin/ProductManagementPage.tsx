@@ -1,21 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { productService } from '../../services/productService';
+import { categoryService } from '../../services/categoryService';
+import { activityLogService } from '../../services/activityLogService';
+import { useAuth } from '../../context/AuthContext';
 import { Product } from '../../types';
 import { SearchBar } from '../../components/marketplace/SearchBar';
 import { Select } from '../../components/common/Select';
-import { Button } from '../../components/common/Button';
 import { Pagination } from '../../components/common/Pagination';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ConfirmationDialog } from '../../components/common/ConfirmationDialog';
 import { useNotifications } from '../../context/NotificationContext';
-import { Package, Trash2, Eye } from 'lucide-react';
+import { Package, Trash2, Eye, Star, Archive } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const ProductManagementPage: React.FC = () => {
+  const { user } = useAuth();
   const { showToast } = useNotifications();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>(['All']);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [isLoading, setIsLoading] = useState(true);
@@ -31,8 +35,12 @@ export const ProductManagementPage: React.FC = () => {
   const loadProducts = async () => {
     setIsLoading(true);
     try {
-      const data = await productService.getProducts();
+      const [data, cats] = await Promise.all([
+        productService.getProducts(),
+        categoryService.getCategories(),
+      ]);
       setProducts(data);
+      setCategoryOptions(['All', ...cats.map((c) => c.name)]);
     } catch (err) {
       console.error(err);
     } finally {
@@ -43,6 +51,10 @@ export const ProductManagementPage: React.FC = () => {
   useEffect(() => {
     loadProducts();
   }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedCategory]);
 
   const filteredProducts = products.filter((p) => {
     const matchesSearch =
@@ -56,11 +68,47 @@ export const ProductManagementPage: React.FC = () => {
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const paginatedProducts = filteredProducts.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
+  const handleToggleFeatured = async (prod: Product) => {
+    const nextFeatured = !prod.isFeatured;
+    await productService.updateProduct(prod.id, { isFeatured: nextFeatured });
+    activityLogService.log({
+      actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
+      actorRole: 'ADMIN',
+      action: nextFeatured ? 'Featured product' : 'Unfeatured product',
+      details: prod.name,
+      category: 'PRODUCT',
+    });
+    showToast(nextFeatured ? 'Product marked as Featured.' : 'Removed from Featured.', 'success');
+    loadProducts();
+  };
+
+  const handleToggleArchive = async (prod: Product) => {
+    const nextStatus = prod.status === 'ARCHIVED' ? (prod.availableQuantity > 0 ? 'AVAILABLE' : 'OUT_OF_STOCK') : 'ARCHIVED';
+    await productService.updateProduct(prod.id, { status: nextStatus });
+    activityLogService.log({
+      actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
+      actorRole: 'ADMIN',
+      action: nextStatus === 'ARCHIVED' ? 'Archived product' : 'Restored product',
+      details: prod.name,
+      category: 'PRODUCT',
+    });
+    showToast(nextStatus === 'ARCHIVED' ? 'Product archived from marketplace.' : 'Product restored.', 'info');
+    loadProducts();
+  };
+
   const handleDeleteConfirm = async () => {
     if (!deleteTargetId) return;
     setIsDeleting(true);
     try {
+      const target = products.find((p) => p.id === deleteTargetId);
       await productService.deleteProduct(deleteTargetId);
+      activityLogService.log({
+        actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
+        actorRole: 'ADMIN',
+        action: 'Deleted product',
+        details: target?.name || deleteTargetId,
+        category: 'PRODUCT',
+      });
       showToast('Product listing removed by admin', 'info');
       setDeleteTargetId(null);
       loadProducts();
@@ -86,7 +134,7 @@ export const ProductManagementPage: React.FC = () => {
           <Select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            options={['All', 'Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
+            options={categoryOptions}
           />
         </div>
       </div>
@@ -129,17 +177,36 @@ export const ProductManagementPage: React.FC = () => {
                     <td className="py-3.5 text-slate-500">{p.category}</td>
                     <td className="py-3.5 font-extrabold text-emerald-700">Rs. {p.price.toLocaleString()} / {p.unit}</td>
                     <td className="py-3.5 font-bold text-slate-800">{p.availableQuantity} {p.unit}</td>
-                    <td className="py-3.5 text-slate-600">{p.district}</td>
+                    <td className="py-3.5 text-slate-600">
+                      {p.district}
+                      <span className={`block text-[10px] font-bold mt-0.5 ${p.status === 'ARCHIVED' ? 'text-slate-400' : p.status === 'OUT_OF_STOCK' ? 'text-amber-700' : 'text-emerald-700'}`}>
+                        {p.status}{p.isFeatured ? ' · Featured' : ''}
+                      </span>
+                    </td>
                     <td className="py-3.5 text-right">
                       <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => handleToggleFeatured(p)}
+                          className={`p-1.5 rounded-lg cursor-pointer ${p.isFeatured ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'}`}
+                          title={p.isFeatured ? 'Remove Featured' : 'Mark Featured'}
+                        >
+                          <Star className={`w-4 h-4 ${p.isFeatured ? 'fill-amber-500' : ''}`} />
+                        </button>
+                        <button
+                          onClick={() => handleToggleArchive(p)}
+                          className={`p-1.5 rounded-lg cursor-pointer ${p.status === 'ARCHIVED' ? 'text-emerald-700 bg-emerald-50' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}
+                          title={p.status === 'ARCHIVED' ? 'Restore Listing' : 'Archive Listing'}
+                        >
+                          <Archive className="w-4 h-4" />
+                        </button>
                         <Link to={`/marketplace/${p.id}`}>
-                          <button className="p-1.5 text-slate-400 hover:text-emerald-700 rounded-lg" title="View Public Page">
+                          <button className="p-1.5 text-slate-400 hover:text-emerald-700 rounded-lg cursor-pointer" title="View Product Preview">
                             <Eye className="w-4 h-4" />
                           </button>
                         </Link>
                         <button
                           onClick={() => setDeleteTargetId(p.id)}
-                          className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                          className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
                           title="Remove Product"
                         >
                           <Trash2 className="w-4 h-4" />

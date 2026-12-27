@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
@@ -8,7 +8,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 import { useNotifications } from '../../context/NotificationContext';
-import { ArrowLeft, MapPin, Truck, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export const CheckoutPage: React.FC = () => {
   const { user } = useAuth();
@@ -25,9 +25,15 @@ export const CheckoutPage: React.FC = () => {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isPlacing, setIsPlacing] = useState(false);
+  const orderPlacedRef = useRef(false);
+
+  useEffect(() => {
+    if (cart.length === 0 && !orderPlacedRef.current) {
+      navigate('/cart', { replace: true });
+    }
+  }, [cart.length, navigate]);
 
   if (cart.length === 0) {
-    navigate('/cart');
     return null;
   }
 
@@ -63,6 +69,7 @@ export const CheckoutPage: React.FC = () => {
         cartItems: cart,
       });
 
+      orderPlacedRef.current = true;
       clearCart();
       showToast(`Order #${order.orderNumber} placed successfully!`, 'success');
       navigate(`/buyer/orders/${order.id}`);
@@ -74,7 +81,7 @@ export const CheckoutPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="agri-container py-8 lg:py-10 space-y-8">
       <button
         onClick={() => navigate('/cart')}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-emerald-700 transition-colors"

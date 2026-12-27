@@ -6,7 +6,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 import { useNotifications } from '../../context/NotificationContext';
-import { User as UserIcon, Mail, Phone, MapPin, Lock, Edit2, ShieldCheck } from 'lucide-react';
+import { Mail, Phone, MapPin, Lock, Edit2 } from 'lucide-react';
 
 export const ProfilePage: React.FC = () => {
   const { user, updateUser } = useAuth();
@@ -23,6 +23,18 @@ export const ProfilePage: React.FC = () => {
     district: user?.district || 'Nuwara Eliya',
     address: user?.address || '',
   });
+
+  const resetFormToUser = () => {
+    if (!user) return;
+    setFormData({
+      firstName: user.firstName || '',
+      lastName: user.lastName || '',
+      email: user.email || '',
+      phone: user.phone || '',
+      district: user.district || 'Nuwara Eliya',
+      address: user.address || '',
+    });
+  };
 
   if (!user) return null;
 
@@ -68,13 +80,13 @@ export const ProfilePage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setIsEditing(true)}
+              onClick={() => { resetFormToUser(); setIsEditing(true); }}
               leftIcon={<Edit2 className="w-3.5 h-3.5" />}
             >
               Edit Profile
             </Button>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => setIsEditing(false)}>
+            <Button variant="ghost" size="sm" onClick={() => { resetFormToUser(); setIsEditing(false); }}>
               Cancel
             </Button>
           )}
@@ -151,7 +163,7 @@ export const ProfilePage: React.FC = () => {
 
           {isEditing && (
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-              <Button variant="ghost" type="button" onClick={() => setIsEditing(false)}>
+              <Button variant="ghost" type="button" onClick={() => { resetFormToUser(); setIsEditing(false); }}>
                 Cancel
               </Button>
               <Button variant="primary" type="submit" isLoading={isSaving} className="bg-emerald-700 hover:bg-emerald-800">

@@ -16,9 +16,6 @@ import {
   ShoppingBag,
   Plus,
   ArrowRight,
-  Clock,
-  TrendingUp,
-  MapPin,
   BarChart3
 } from 'lucide-react';
 

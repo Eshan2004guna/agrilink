@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { farmService } from '../../services/farmService';
-import { SRI_LANKA_DISTRICTS, LandSizeUnit, Farm } from '../../types';
+import { SRI_LANKA_DISTRICTS, LandSizeUnit } from '../../types';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
@@ -12,9 +13,11 @@ import { ArrowLeft, Image as ImageIcon } from 'lucide-react';
 export const EditFarmPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { showToast } = useNotifications();
 
   const [isLoading, setIsLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -36,7 +39,10 @@ export const EditFarmPage: React.FC = () => {
       setIsLoading(true);
       try {
         const farm = await farmService.getFarmById(id);
-        if (farm) {
+        if (!farm || (user && farm.farmerId !== user.id)) {
+          setNotFound(true);
+        } else {
+          setNotFound(false);
           setFormData({
             name: farm.name,
             description: farm.description,
@@ -55,10 +61,22 @@ export const EditFarmPage: React.FC = () => {
       }
     };
     loadFarm();
-  }, [id]);
+  }, [id, user]);
 
   if (isLoading) {
     return <LoadingSpinner fullPage message="Loading farm data..." />;
+  }
+
+  if (notFound) {
+    return (
+      <div className="max-w-xl mx-auto py-12 text-center space-y-4">
+        <h2 className="text-xl font-bold text-slate-900">Farm Not Found</h2>
+        <p className="text-xs text-slate-500">This farm does not exist or you do not have permission to edit it.</p>
+        <Button variant="outline" onClick={() => navigate('/farmer/farms')}>
+          Back to My Farms
+        </Button>
+      </div>
+    );
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -66,9 +84,10 @@ export const EditFarmPage: React.FC = () => {
     if (!id) return;
 
     const newErrors: Record<string, string> = {};
-    if (!formData.name) newErrors.name = 'Farm name is required';
-    if (!formData.city) newErrors.city = 'City/town is required';
-    if (!formData.address) newErrors.address = 'Farm address is required';
+    if (!formData.name.trim()) newErrors.name = 'Farm name is required';
+    if (!formData.city.trim()) newErrors.city = 'City/town is required';
+    if (!formData.address.trim()) newErrors.address = 'Farm address is required';
+    if (formData.landSize <= 0) newErrors.landSize = 'Land size must be greater than 0';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);

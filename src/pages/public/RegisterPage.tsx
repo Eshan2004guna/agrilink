@@ -5,7 +5,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { UserRole } from '../../types';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
-import { Sprout, Tractor, ShoppingCart, User, Mail, Phone, Lock, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Sprout, Tractor, ShoppingCart, User, Mail, Phone, Lock, ArrowRight } from 'lucide-react';
 
 export const RegisterPage: React.FC = () => {
   const { register } = useAuth();
@@ -68,7 +68,7 @@ export const RegisterPage: React.FC = () => {
 
     setIsLoading(true);
     try {
-      const newUser = await register({
+      await register({
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,

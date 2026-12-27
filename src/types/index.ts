@@ -132,6 +132,28 @@ export interface Notification {
   orderId?: string;
 }
 
+export interface ProductReview {
+  id: string;
+  productId: string;
+  userId: string;
+  userName: string;
+  rating: number; // 1 to 5
+  comment: string;
+  createdAt: string;
+}
+
+export type ActivityCategory = 'USER' | 'PRODUCT' | 'ORDER' | 'CATEGORY' | 'MARKET_PRICE' | 'SYSTEM';
+
+export interface ActivityLogItem {
+  id: string;
+  actorName: string;
+  actorRole: UserRole | 'SYSTEM';
+  action: string;
+  details: string;
+  category: ActivityCategory;
+  createdAt: string;
+}
+
 export const SRI_LANKA_DISTRICTS = [
   'Ampara',
   'Anuradhapura',

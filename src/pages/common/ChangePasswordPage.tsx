@@ -5,7 +5,7 @@ import { authService } from '../../services/authService';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { useNotifications } from '../../context/NotificationContext';
-import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Lock } from 'lucide-react';
 
 export const ChangePasswordPage: React.FC = () => {
   const { user } = useAuth();

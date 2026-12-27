@@ -3,12 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/orderService';
 import { productService } from '../../services/productService';
+import { favoritesService } from '../../services/favoritesService';
 import { Order, Product } from '../../types';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
 import { ProductCard } from '../../components/marketplace/ProductCard';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { Button } from '../../components/common/Button';
-import { ShoppingBag, ShoppingCart, Store, ArrowRight, Clock, MapPin } from 'lucide-react';
+import { Store, ArrowRight, Heart } from 'lucide-react';
 
 export const BuyerDashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -16,19 +17,33 @@ export const BuyerDashboardPage: React.FC = () => {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [recommended, setRecommended] = useState<Product[]>([]);
+  const [favorites, setFavorites] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  const loadFavorites = async () => {
+    if (!user) return;
+    const favIds = favoritesService.getFavoriteIds(user.id);
+    if (favIds.length === 0) {
+      setFavorites([]);
+      return;
+    }
+    const allProds = await productService.getProducts({ excludeArchived: true });
+    setFavorites(allProds.filter((p) => favIds.includes(p.id)));
+  };
 
   useEffect(() => {
     const loadBuyerData = async () => {
       if (!user) return;
       setIsLoading(true);
       try {
-        const [userOrders, prods] = await Promise.all([
+        const [userOrders, allProds] = await Promise.all([
           orderService.getOrders('BUYER', user.id),
-          productService.getProducts({ isFeatured: true }),
+          productService.getProducts({ excludeArchived: true }),
         ]);
+        const favIds = favoritesService.getFavoriteIds(user.id);
         setOrders(userOrders);
-        setRecommended(prods.slice(0, 3));
+        setRecommended(allProds.filter((p) => p.isFeatured).slice(0, 3));
+        setFavorites(allProds.filter((p) => favIds.includes(p.id)));
       } catch (err) {
         console.error(err);
       } finally {
@@ -142,6 +157,27 @@ export const BuyerDashboardPage: React.FC = () => {
         )}
       </div>
 
+      {/* Saved / Favorite Produce */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-slate-900 text-lg flex items-center gap-2">
+            <Heart className="w-5 h-5 text-red-500 fill-red-500" />
+            <span>Saved Favorites ({favorites.length})</span>
+          </h3>
+        </div>
+        {favorites.length === 0 ? (
+          <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center text-sm text-slate-500">
+            Tap the heart icon on any product in the marketplace to save it here for quick reordering.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
+            {favorites.map((prod) => (
+              <ProductCard key={prod.id} product={prod} onFavoriteChange={loadFavorites} />
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Recommended Fresh Produce */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
@@ -152,9 +188,9 @@ export const BuyerDashboardPage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
           {recommended.map((prod) => (
-            <ProductCard key={prod.id} product={prod} />
+            <ProductCard key={prod.id} product={prod} onFavoriteChange={loadFavorites} />
           ))}
         </div>
       </div>

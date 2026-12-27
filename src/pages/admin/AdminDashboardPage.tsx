@@ -7,8 +7,7 @@ import { orderService } from '../../services/orderService';
 import { User, Farm, Product, Order } from '../../types';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
-import { Button } from '../../components/common/Button';
-import { Users, Tractor, ShoppingCart, Package, ShoppingBag, Layers, ShieldCheck, ArrowRight } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 export const AdminDashboardPage: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -64,9 +63,12 @@ export const AdminDashboardPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-white/10 p-3 rounded-2xl border border-white/10 backdrop-blur-md">
-          <ShieldCheck className="w-5 h-5 text-emerald-400" />
-          <span className="text-xs font-bold text-emerald-200">System Healthy</span>
+        <div className="flex flex-col items-start sm:items-end gap-1.5 bg-white/10 p-3.5 rounded-2xl border border-white/10 backdrop-blur-md">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            <span className="text-xs font-bold text-emerald-200">Demo Mode (Local Storage)</span>
+          </div>
+          <span className="text-[11px] text-slate-300">Order Volume: <strong className="text-white">Rs. {totalVolume.toLocaleString()}</strong></span>
         </div>
       </div>
 

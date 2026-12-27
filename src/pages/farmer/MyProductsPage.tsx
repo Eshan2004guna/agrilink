@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { productService } from '../../services/productService';
+import { categoryService } from '../../services/categoryService';
 import { Product } from '../../types';
 import { SearchBar } from '../../components/marketplace/SearchBar';
 import { Select } from '../../components/common/Select';
@@ -19,6 +20,7 @@ export const MyProductsPage: React.FC = () => {
   const { showToast } = useNotifications();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>(['All']);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [isLoading, setIsLoading] = useState(true);
@@ -35,8 +37,12 @@ export const MyProductsPage: React.FC = () => {
     if (!user) return;
     setIsLoading(true);
     try {
-      const data = await productService.getProducts({ farmerId: user.id });
+      const [data, cats] = await Promise.all([
+        productService.getProducts({ farmerId: user.id }),
+        categoryService.getCategories(),
+      ]);
       setProducts(data);
+      setCategoryOptions(['All', ...cats.map((c) => c.name)]);
     } catch (err) {
       console.error(err);
     } finally {
@@ -47,6 +53,10 @@ export const MyProductsPage: React.FC = () => {
   useEffect(() => {
     loadProducts();
   }, [user]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedCategory]);
 
   const filteredProducts = products.filter((p) => {
     const matchesSearch =
@@ -101,7 +111,7 @@ export const MyProductsPage: React.FC = () => {
           <Select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            options={['All', 'Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
+            options={categoryOptions}
           />
         </div>
       </div>
@@ -147,7 +157,15 @@ export const MyProductsPage: React.FC = () => {
                     <td className="py-3.5 font-extrabold text-emerald-700">Rs. {p.price.toLocaleString()} / {p.unit}</td>
                     <td className="py-3.5 font-bold text-slate-800">{p.availableQuantity} {p.unit}</td>
                     <td className="py-3.5">
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                          p.status === 'AVAILABLE'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : p.status === 'OUT_OF_STOCK'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
                         {p.status}
                       </span>
                     </td>

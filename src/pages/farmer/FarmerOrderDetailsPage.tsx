@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/orderService';
 import { Order, OrderStatus } from '../../types';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
@@ -7,11 +8,12 @@ import { Button } from '../../components/common/Button';
 import { Select } from '../../components/common/Select';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { useNotifications } from '../../context/NotificationContext';
-import { ArrowLeft, User, Phone, MapPin, Calendar, CheckCircle2, XCircle, Truck, Package } from 'lucide-react';
+import { ArrowLeft, User, Phone, MapPin, CheckCircle2, XCircle } from 'lucide-react';
 
 export const FarmerOrderDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { showToast } = useNotifications();
 
   const [order, setOrder] = useState<Order | null>(null);
@@ -24,9 +26,11 @@ export const FarmerOrderDetailsPage: React.FC = () => {
     setIsLoading(true);
     try {
       const data = await orderService.getOrderById(id);
-      if (data) {
+      if (data && user && data.farmerIds.includes(user.id)) {
         setOrder(data);
         setStatusSelect(data.status);
+      } else {
+        setOrder(null);
       }
     } catch (err) {
       console.error(err);
@@ -37,7 +41,7 @@ export const FarmerOrderDetailsPage: React.FC = () => {
 
   useEffect(() => {
     loadOrder();
-  }, [id]);
+  }, [id, user]);
 
   if (isLoading) {
     return <LoadingSpinner fullPage message="Fetching order details..." />;
@@ -55,6 +59,10 @@ export const FarmerOrderDetailsPage: React.FC = () => {
   }
 
   const handleUpdateStatus = async (newStatus: OrderStatus) => {
+    if (newStatus === order.status) {
+      showToast(`Order is already ${newStatus}.`, 'info');
+      return;
+    }
     setIsUpdating(true);
     try {
       const updated = await orderService.updateOrderStatus(order.id, newStatus);

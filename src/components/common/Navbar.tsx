@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
@@ -15,7 +15,6 @@ import {
   X,
   ChevronDown
 } from 'lucide-react';
-import { UserRole } from '../../types';
 
 export const Navbar: React.FC = () => {
   const { user, role, isAuthenticated, logout } = useAuth();
@@ -26,11 +25,32 @@ export const Navbar: React.FC = () => {
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsProfileDropdownOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsProfileDropdownOpen(false);
+        setIsMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   const handleLogout = async () => {
     await logout();
     setIsProfileDropdownOpen(false);
-    navigate('/login');
+    window.location.replace('/');
   };
 
   const navLinks = [
@@ -48,20 +68,18 @@ export const Navbar: React.FC = () => {
   };
 
   const handleNavLinkClick = (path: string, e: React.MouseEvent) => {
-    if (path === '/marketplace') {
-      if (!isAuthenticated || role !== 'BUYER') {
-        e.preventDefault();
-        setIsMobileMenuOpen(false);
-        navigate('/login', { state: { from: { pathname: '/marketplace' } } });
-      }
+    if (path === '/marketplace' && !isAuthenticated) {
+      e.preventDefault();
+      setIsMobileMenuOpen(false);
+      navigate('/login', { state: { from: { pathname: '/marketplace' } } });
     }
   };
 
   return (
     <>
       <MarketTicker />
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-2xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-2xs">
+      <div className="agri-container">
         <div className="flex items-center justify-between h-16">
           {/* Brand Logo */}
           <Link to="/" className="flex items-center gap-2.5 group">
@@ -134,10 +152,12 @@ export const Navbar: React.FC = () => {
 
             {/* User Profile Dropdown / Login Links */}
             {isAuthenticated && user ? (
-              <div className="relative">
+              <div className="relative" ref={dropdownRef}>
                 <button
                   onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-                  className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-slate-100 transition-colors text-left"
+                  aria-expanded={isProfileDropdownOpen}
+                  aria-haspopup="menu"
+                  className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-slate-100 transition-colors text-left cursor-pointer"
                 >
                   <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs border border-emerald-300">
                     {user.avatarUrl ? (
@@ -219,6 +239,8 @@ export const Navbar: React.FC = () => {
             </Link>
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              aria-label="Toggle navigation menu"
+              aria-expanded={isMobileMenuOpen}
               className="p-2 text-slate-700 hover:bg-slate-100 rounded-xl"
             >
               {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}

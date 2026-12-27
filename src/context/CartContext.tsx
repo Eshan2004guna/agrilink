@@ -24,18 +24,23 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [cart]);
 
   const addToCart = (product: Product, quantity: number = 1) => {
+    if (product.availableQuantity <= 0 || product.status === 'OUT_OF_STOCK' || product.status === 'ARCHIVED') {
+      return;
+    }
+    const qtyToAdd = Math.max(1, quantity);
     setCart((prev) => {
       const idx = prev.findIndex((item) => item.product.id === product.id);
       if (idx !== -1) {
         const updated = [...prev];
-        const newQty = updated[idx].quantity + quantity;
+        const newQty = updated[idx].quantity + qtyToAdd;
         updated[idx] = {
           ...updated[idx],
+          product,
           quantity: Math.min(newQty, product.availableQuantity),
         };
         return updated;
       }
-      return [...prev, { product, quantity: Math.min(quantity, product.availableQuantity) }];
+      return [...prev, { product, quantity: Math.min(qtyToAdd, product.availableQuantity) }];
     });
   };
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { farmService } from '../../services/farmService';
 import { cropService } from '../../services/cropService';
 import { Farm, Crop } from '../../types';
@@ -8,11 +9,12 @@ import { Button } from '../../components/common/Button';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { ConfirmationDialog } from '../../components/common/ConfirmationDialog';
 import { useNotifications } from '../../context/NotificationContext';
-import { ArrowLeft, MapPin, Layers, Edit, Trash2, Plus, Sprout, Calendar } from 'lucide-react';
+import { ArrowLeft, MapPin, Layers, Edit, Trash2, Plus, Sprout } from 'lucide-react';
 
 export const FarmDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { showToast } = useNotifications();
 
   const [farm, setFarm] = useState<Farm | null>(null);
@@ -27,10 +29,12 @@ export const FarmDetailsPage: React.FC = () => {
       setIsLoading(true);
       try {
         const farmData = await farmService.getFarmById(id);
-        if (farmData) {
+        if (farmData && user && farmData.farmerId === user.id) {
           setFarm(farmData);
           const cropData = await cropService.getCrops(undefined, farmData.id);
           setCrops(cropData);
+        } else {
+          setFarm(null);
         }
       } catch (err) {
         console.error(err);
@@ -39,7 +43,7 @@ export const FarmDetailsPage: React.FC = () => {
       }
     };
     loadDetails();
-  }, [id]);
+  }, [id, user]);
 
   if (isLoading) {
     return <LoadingSpinner fullPage message="Loading farm specifications..." />;

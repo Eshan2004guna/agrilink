@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Product, Category } from '../../types';
 import { productService } from '../../services/productService';
 import { categoryService } from '../../services/categoryService';
@@ -13,14 +14,15 @@ import { SlidersHorizontal, Store } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 
 export const MarketplacePage: React.FC = () => {
+  const [searchParams] = useSearchParams();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  // Filters State (initialized from URL params if present)
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
+  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'All');
   const [selectedDistrict, setSelectedDistrict] = useState('All Districts');
   const [maxPrice, setMaxPrice] = useState(3000);
   const [sortBy, setSortBy] = useState('newest');
@@ -30,33 +32,66 @@ export const MarketplacePage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
 
-  const loadData = async () => {
+  useEffect(() => {
+    const loadCats = async () => {
+      try {
+        const catData = await categoryService.getCategories();
+        setCategories(catData);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    loadCats();
+  }, []);
+
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [prodData, catData] = await Promise.all([
-        productService.getProducts({
-          search: searchQuery,
-          category: selectedCategory,
-          district: selectedDistrict.startsWith('All') ? undefined : selectedDistrict,
-          maxPrice,
-          sort: sortBy,
-        }),
-        categoryService.getCategories(),
-      ]);
+      const prodData = await productService.getProducts({
+        search: searchQuery,
+        category: selectedCategory,
+        district: selectedDistrict.startsWith('All') ? undefined : selectedDistrict,
+        maxPrice: maxPrice >= 3000 ? undefined : maxPrice,
+        sort: sortBy,
+        excludeArchived: true,
+      });
 
       setProducts(prodData);
-      setCategories(catData);
+      setCurrentPage(1);
     } catch (err: any) {
       setError(err.message || 'Failed to load marketplace products');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [searchQuery, selectedCategory, selectedDistrict, maxPrice, sortBy]);
 
   useEffect(() => {
-    loadData();
-    setCurrentPage(1);
+    let active = true;
+    const run = async () => {
+      try {
+        const prodData = await productService.getProducts({
+          search: searchQuery,
+          category: selectedCategory,
+          district: selectedDistrict.startsWith('All') ? undefined : selectedDistrict,
+          maxPrice: maxPrice >= 3000 ? undefined : maxPrice,
+          sort: sortBy,
+          excludeArchived: true,
+        });
+        if (!active) return;
+        setProducts(prodData);
+        setError(null);
+        setCurrentPage(1);
+      } catch (err: any) {
+        if (active) setError(err.message || 'Failed to load marketplace products');
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+    run();
+    return () => {
+      active = false;
+    };
   }, [searchQuery, selectedCategory, selectedDistrict, maxPrice, sortBy]);
 
   const handleResetFilters = () => {
@@ -73,7 +108,7 @@ export const MarketplacePage: React.FC = () => {
   const paginatedProducts = products.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="agri-container py-8 lg:py-10 space-y-8">
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-emerald-900 to-teal-900 rounded-3xl p-6 sm:p-10 text-white shadow-lg flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-2 text-center md:text-left">
@@ -155,7 +190,7 @@ export const MarketplacePage: React.FC = () => {
             />
           ) : (
             <div className="space-y-8">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
                 {paginatedProducts.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}

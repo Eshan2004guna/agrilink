@@ -9,12 +9,15 @@ export const AdminLayout: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <Navbar />
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
-        <div className="hidden md:block">
+      <Sidebar role="ADMIN" variant="mobile-bar" />
+      <div className="flex-1 flex w-full">
+        <div className="hidden lg:block shrink-0">
           <Sidebar role="ADMIN" />
         </div>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 overflow-y-auto">
-          <Outlet />
+        <main className="flex-1 w-full p-4 sm:p-6 lg:p-8 xl:p-10 min-w-0">
+          <div className="w-full max-w-[1600px] mx-auto">
+            <Outlet />
+          </div>
         </main>
       </div>
       <Footer />
