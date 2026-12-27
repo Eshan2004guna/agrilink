@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { categoryService } from '../../services/categoryService';
+import { activityLogService } from '../../services/activityLogService';
+import { useAuth } from '../../context/AuthContext';
 import { Category } from '../../types';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
@@ -10,6 +12,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { Layers, Plus, Edit, Trash2 } from 'lucide-react';
 
 export const CategoryManagementPage: React.FC = () => {
+  const { user } = useAuth();
   const { showToast } = useNotifications();
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -64,9 +67,23 @@ export const CategoryManagementPage: React.FC = () => {
     try {
       if (editingCategory) {
         await categoryService.updateCategory(editingCategory.id, name, description);
+        activityLogService.log({
+          actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
+          actorRole: 'ADMIN',
+          action: 'Updated category',
+          details: `${editingCategory.name} → ${name.trim()}`,
+          category: 'CATEGORY',
+        });
         showToast('Category updated successfully', 'success');
       } else {
         await categoryService.createCategory(name, description);
+        activityLogService.log({
+          actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
+          actorRole: 'ADMIN',
+          action: 'Created category',
+          details: name.trim(),
+          category: 'CATEGORY',
+        });
         showToast('New category created', 'success');
       }
       setIsModalOpen(false);
@@ -82,7 +99,15 @@ export const CategoryManagementPage: React.FC = () => {
     if (!deleteTargetId) return;
     setIsDeleting(true);
     try {
+      const cat = categories.find((c) => c.id === deleteTargetId);
       await categoryService.deleteCategory(deleteTargetId);
+      activityLogService.log({
+        actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
+        actorRole: 'ADMIN',
+        action: 'Deleted category',
+        details: cat?.name || deleteTargetId,
+        category: 'CATEGORY',
+      });
       showToast('Category removed', 'info');
       setDeleteTargetId(null);
       loadCategories();

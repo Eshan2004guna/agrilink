@@ -8,7 +8,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 import { useNotifications } from '../../context/NotificationContext';
-import { ArrowLeft, Sprout } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 export const AddCropPage: React.FC = () => {
   const { user } = useAuth();
@@ -18,10 +18,9 @@ export const AddCropPage: React.FC = () => {
   const { showToast } = useNotifications();
 
   const [farms, setFarms] = useState<Farm[]>([]);
-  const [isLoadingFarms, setIsLoadingFarms] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     farmId: initialFarmId,
     cropName: '',
     category: 'Vegetables',
@@ -31,7 +30,7 @@ export const AddCropPage: React.FC = () => {
     unit: 'kg',
     status: 'PLANTED' as CropStatus,
     notes: '',
-  });
+  }));
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -41,13 +40,11 @@ export const AddCropPage: React.FC = () => {
       try {
         const data = await farmService.getFarms(user.id);
         setFarms(data);
-        if (!formData.farmId && data.length > 0) {
-          setFormData((prev) => ({ ...prev, farmId: data[0].id }));
+        if (data.length > 0) {
+          setFormData((prev) => (prev.farmId ? prev : { ...prev, farmId: data[0].id }));
         }
       } catch (err) {
         console.error(err);
-      } finally {
-        setIsLoadingFarms(false);
       }
     };
     loadFarms();
@@ -59,9 +56,13 @@ export const AddCropPage: React.FC = () => {
 
     const newErrors: Record<string, string> = {};
     if (!formData.farmId) newErrors.farmId = 'Please select a farm';
-    if (!formData.cropName) newErrors.cropName = 'Crop name is required';
+    if (!formData.cropName.trim()) newErrors.cropName = 'Crop name is required';
     if (!formData.plantingDate) newErrors.plantingDate = 'Planting date is required';
     if (!formData.expectedHarvestDate) newErrors.expectedHarvestDate = 'Expected harvest date is required';
+    if (formData.plantingDate && formData.expectedHarvestDate && formData.expectedHarvestDate < formData.plantingDate) {
+      newErrors.expectedHarvestDate = 'Expected harvest date cannot be before planting date';
+    }
+    if (formData.quantity <= 0) newErrors.quantity = 'Quantity must be greater than 0';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -138,7 +139,7 @@ export const AddCropPage: React.FC = () => {
               label="Category"
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              options={['Vegetables', 'Fruits', 'Spices', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
+              options={['Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
             />
           </div>
 

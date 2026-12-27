@@ -7,7 +7,7 @@ export const AboutPage: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
+    <div className="agri-container py-12 space-y-16">
       {/* Hero Header */}
       <div className="text-center max-w-3xl mx-auto space-y-4">
         <span className="px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider inline-block">
@@ -147,6 +147,25 @@ export const AboutPage: React.FC = () => {
           <Button variant="outline" onClick={() => navigate('/marketplace')} className="border-emerald-400 text-white hover:bg-emerald-900">
             Explore Marketplace
           </Button>
+        </div>
+      </div>
+
+      {/* Contact Section */}
+      <div id="contact" className="bg-white p-8 sm:p-10 rounded-3xl border border-slate-200 shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="space-y-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Contact Us</span>
+          <h3 className="text-xl font-extrabold text-slate-900">Get in Touch</h3>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Questions about farm onboarding, bulk buying, or platform support? Reach our Colombo desk.
+          </p>
+        </div>
+        <div className="space-y-2 text-sm text-slate-700">
+          <p className="flex items-center gap-2 font-semibold"><MapPin className="w-4 h-4 text-emerald-700 shrink-0" /> AgriLink HQ, Colombo 01, Sri Lanka</p>
+          <p className="pl-6 text-slate-500">Monday – Friday, 8:30 AM – 5:30 PM IST</p>
+        </div>
+        <div className="space-y-2 text-sm text-slate-700">
+          <p><strong>Phone:</strong> <a href="tel:+94112345678" className="text-emerald-700 hover:underline">+94 11 234 5678</a></p>
+          <p><strong>Email:</strong> <a href="mailto:info@agrilink.lk" className="text-emerald-700 hover:underline">info@agrilink.lk</a></p>
         </div>
       </div>
     </div>

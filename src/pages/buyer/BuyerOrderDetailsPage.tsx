@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/orderService';
 import { Order, OrderStatus } from '../../types';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
@@ -10,6 +11,7 @@ import { ArrowLeft, MapPin, CheckCircle2, Clock, Truck, Package, Check } from 'l
 export const BuyerOrderDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -19,7 +21,11 @@ export const BuyerOrderDetailsPage: React.FC = () => {
       setIsLoading(true);
       try {
         const data = await orderService.getOrderById(id);
-        setOrder(data);
+        if (data && user && data.buyerId !== user.id) {
+          setOrder(null);
+        } else {
+          setOrder(data);
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -27,7 +33,7 @@ export const BuyerOrderDetailsPage: React.FC = () => {
       }
     };
     loadOrder();
-  }, [id]);
+  }, [id, user]);
 
   if (isLoading) {
     return <LoadingSpinner fullPage message="Fetching order details..." />;

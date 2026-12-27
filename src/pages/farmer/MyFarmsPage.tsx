@@ -47,6 +47,10 @@ export const MyFarmsPage: React.FC = () => {
     loadFarms();
   }, [user]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
   const filteredFarms = farms.filter(
     (f) =>
       f.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -134,7 +138,7 @@ export const MyFarmsPage: React.FC = () => {
         onClose={() => setDeleteTargetId(null)}
         onConfirm={handleDeleteConfirm}
         title="Delete Farm Record"
-        message="Are you sure you want to delete this farm? Associated crop records will remain unlinked."
+        message="Are you sure you want to delete this farm? Associated crops will be removed and linked marketplace products will be archived."
         confirmText="Delete Farm"
         isLoading={isDeleting}
       />

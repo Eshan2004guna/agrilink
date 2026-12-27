@@ -40,6 +40,10 @@ export const BuyerOrdersPage: React.FC = () => {
     loadOrders();
   }, [user]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedStatus]);
+
   const filteredOrders = orders.filter((o) => {
     const matchesSearch =
       o.orderNumber.toLowerCase().includes(search.toLowerCase()) ||

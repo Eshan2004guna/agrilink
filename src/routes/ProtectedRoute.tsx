@@ -15,8 +15,12 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode; allowedRoles?
     return <LoadingSpinner fullPage message="Verifying authentication..." />;
   }
 
-  if (!isAuthenticated || !role || (allowedRoles && !allowedRoles.includes(role))) {
+  if (!isAuthenticated || !role) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(role)) {
+    return <Navigate to="/403" replace />;
   }
 
   return <>{children}</>;

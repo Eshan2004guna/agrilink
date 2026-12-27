@@ -18,13 +18,14 @@ export const MarketTicker: React.FC = () => {
 
   return (
     <div className="bg-slate-950 text-slate-300 border-b border-emerald-950 text-xs py-2 overflow-hidden shadow-inner relative z-30">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+      <div className="agri-container flex items-center justify-between gap-4">
         {/* Left Tag */}
         <div className="flex items-center gap-2 shrink-0 pr-3 border-r border-slate-800">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-          <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+          <span className="w-2 h-2 rounded-full bg-amber-400" title="Simulated reference prices" />
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
             <BarChart3 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Daily Market Index</span>
+            <span className="hidden sm:inline">Market Reference Index</span>
+            <span className="hidden lg:inline text-[10px] font-semibold text-amber-300/90 normal-case">(Demo)</span>
           </div>
         </div>
 

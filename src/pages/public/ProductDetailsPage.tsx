@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Product } from '../../types';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Product, ProductReview } from '../../types';
 import { productService } from '../../services/productService';
+import { reviewService } from '../../services/reviewService';
+import { favoritesService } from '../../services/favoritesService';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { ErrorMessage } from '../../components/feedback/ErrorMessage';
@@ -12,23 +15,29 @@ import {
   MapPin,
   ShoppingBag,
   Star,
-  User,
   ShieldCheck,
   ArrowLeft,
   Minus,
   Plus,
-  Tractor,
-  Calendar
+  Heart,
+  Trash2,
+  MessageSquare
 } from 'lucide-react';
 
 export const ProductDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user, role } = useAuth();
   const { addToCart } = useCart();
   const { showToast } = useNotifications();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [isFav, setIsFav] = useState(false);
+  const [newRating, setNewRating] = useState(5);
+  const [newComment, setNewComment] = useState('');
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
@@ -46,11 +55,19 @@ export const ProductDetailsPage: React.FC = () => {
           return;
         }
         setProduct(prod);
+        setQuantity(1);
         setSelectedImage(prod.imageUrls[0] || '');
 
-        // Fetch related products in same category
-        const related = await productService.getProducts({ category: prod.category });
+        // Fetch related products & reviews
+        const [related, prodReviews] = await Promise.all([
+          productService.getProducts({ category: prod.category, excludeArchived: true }),
+          reviewService.getReviewsByProduct(prod.id),
+        ]);
         setRelatedProducts(related.filter((p) => p.id !== prod.id).slice(0, 3));
+        setReviews(prodReviews);
+        if (user && role === 'BUYER') {
+          setIsFav(favoritesService.isFavorite(user.id, prod.id));
+        }
       } catch (err: any) {
         setError(err.message || 'Failed to load product details');
       } finally {
@@ -58,7 +75,7 @@ export const ProductDetailsPage: React.FC = () => {
       }
     };
     loadDetails();
-  }, [id]);
+  }, [id, user, role]);
 
   if (isLoading) {
     return <LoadingSpinner fullPage message="Fetching product specifications..." />;
@@ -75,20 +92,83 @@ export const ProductDetailsPage: React.FC = () => {
     );
   }
 
+  const isOutOfStock = product.availableQuantity <= 0 || product.status === 'OUT_OF_STOCK' || product.status === 'ARCHIVED';
+  const canPurchase = role === 'BUYER';
+
   const handleAddToCart = () => {
+    if (!canPurchase) {
+      showToast('Only Buyer accounts can add items to the cart.', 'info');
+      return;
+    }
+    if (isOutOfStock) {
+      showToast('This product is currently out of stock.', 'warning');
+      return;
+    }
     addToCart(product, quantity);
     showToast(`Added ${quantity} ${product.unit} of ${product.name} to cart!`, 'success');
   };
 
+  const handleToggleFavorite = () => {
+    if (!user || role !== 'BUYER') return;
+    const updated = favoritesService.toggleFavorite(user.id, product.id);
+    const nowFav = updated.includes(product.id);
+    setIsFav(nowFav);
+    showToast(nowFav ? 'Saved to favorites!' : 'Removed from favorites.', 'info');
+  };
+
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setIsSubmittingReview(true);
+    try {
+      await reviewService.addReview({
+        productId: product.id,
+        userId: user.id,
+        userName: `${user.firstName} ${user.lastName}`,
+        rating: newRating,
+        comment: newComment,
+      });
+      setNewComment('');
+      setNewRating(5);
+      const [updatedReviews, updatedProd] = await Promise.all([
+        reviewService.getReviewsByProduct(product.id),
+        productService.getProductById(product.id),
+      ]);
+      setReviews(updatedReviews);
+      if (updatedProd) setProduct(updatedProd);
+      showToast('Thank you! Your review has been posted.', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to submit review.', 'error');
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
+
+  const handleDeleteReview = async (reviewId: string) => {
+    if (!user) return;
+    try {
+      await reviewService.deleteReview(reviewId, user.id, role === 'ADMIN');
+      const [updatedReviews, updatedProd] = await Promise.all([
+        reviewService.getReviewsByProduct(product.id),
+        productService.getProductById(product.id),
+      ]);
+      setReviews(updatedReviews);
+      if (updatedProd) setProduct(updatedProd);
+      showToast('Review deleted.', 'info');
+    } catch (err: any) {
+      showToast(err.message || 'Could not delete review.', 'error');
+    }
+  };
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+    <div className="agri-container py-8 lg:py-10 space-y-12">
       {/* Back Button */}
       <button
-        onClick={() => navigate('/marketplace')}
+        onClick={() => navigate(role === 'ADMIN' ? '/admin/products' : role === 'FARMER' ? '/farmer/products' : '/marketplace')}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-emerald-700 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Back to Marketplace</span>
+        <span>{role === 'ADMIN' ? 'Back to Product Moderation' : role === 'FARMER' ? 'Back to My Products' : 'Back to Marketplace'}</span>
       </button>
 
       {/* Main Product Details Box */}
@@ -184,37 +264,149 @@ export const ProductDetailsPage: React.FC = () => {
 
           {/* Quantity Selector & Add to Cart Action */}
           <div className="space-y-4 pt-4 border-t border-slate-100">
-            <div className="flex items-center gap-4">
-              <span className="text-xs font-bold uppercase text-slate-500">Select Quantity:</span>
-              <div className="flex items-center rounded-xl border border-slate-300 bg-white">
-                <button
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="p-2 hover:bg-slate-100 text-slate-600 rounded-l-xl transition-colors"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <span className="w-12 text-center text-sm font-bold text-slate-900">{quantity}</span>
-                <button
-                  onClick={() => setQuantity((q) => Math.min(product.availableQuantity, q + 1))}
-                  className="p-2 hover:bg-slate-100 text-slate-600 rounded-r-xl transition-colors"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-              <span className="text-xs text-slate-500 font-medium">({product.unit})</span>
-            </div>
+            {canPurchase ? (
+              isOutOfStock ? (
+                <div className="p-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs font-bold text-center">
+                  This product is currently {product.status === 'ARCHIVED' ? 'archived' : 'out of stock'}.
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-4">
+                    <span className="text-xs font-bold uppercase text-slate-500">Select Quantity:</span>
+                    <div className="flex items-center rounded-xl border border-slate-300 bg-white">
+                      <button
+                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                        className="p-2 hover:bg-slate-100 text-slate-600 rounded-l-xl transition-colors"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                      <span className="w-12 text-center text-sm font-bold text-slate-900">{quantity}</span>
+                      <button
+                        onClick={() => setQuantity((q) => Math.min(product.availableQuantity, q + 1))}
+                        className="p-2 hover:bg-slate-100 text-slate-600 rounded-r-xl transition-colors"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <span className="text-xs text-slate-500 font-medium">({product.unit})</span>
+                  </div>
 
-            <Button
-              variant="primary"
-              size="lg"
-              className="w-full bg-emerald-700 hover:bg-emerald-800 shadow-lg shadow-emerald-900/10"
-              onClick={handleAddToCart}
-              leftIcon={<ShoppingBag className="w-5 h-5" />}
-            >
-              Add to Shopping Cart (Rs. {(product.price * quantity).toLocaleString()})
-            </Button>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      className="flex-1 bg-emerald-700 hover:bg-emerald-800 shadow-lg shadow-emerald-900/10"
+                      onClick={handleAddToCart}
+                      leftIcon={<ShoppingBag className="w-5 h-5" />}
+                    >
+                      Add to Cart (Rs. {(product.price * quantity).toLocaleString()})
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      onClick={handleToggleFavorite}
+                      leftIcon={<Heart className={`w-5 h-5 ${isFav ? 'fill-red-500 text-red-500' : ''}`} />}
+                      className={isFav ? 'border-red-300 text-red-600 bg-red-50 hover:bg-red-100' : ''}
+                    >
+                      {isFav ? 'Saved' : 'Save'}
+                    </Button>
+                  </div>
+                </>
+              )
+            ) : (
+              <div className="p-3.5 bg-slate-50 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold text-center">
+                Preview mode ({role}). Sign in with a Buyer account to purchase this product.
+              </div>
+            )}
           </div>
         </div>
+      </div>
+
+      {/* Customer Reviews & Ratings Section */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-2xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <MessageSquare className="w-5 h-5 text-emerald-700" />
+            <span>Customer Reviews & Ratings ({reviews.length})</span>
+          </h3>
+          {product.rating && (
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
+              <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+              {product.rating} Average Rating
+            </span>
+          )}
+        </div>
+
+        {canPurchase && (
+          <form onSubmit={handleReviewSubmit} className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm font-bold text-slate-800">Leave a Review</span>
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setNewRating(star)}
+                    aria-label={`Rate ${star} stars`}
+                    className="p-0.5 cursor-pointer"
+                  >
+                    <Star
+                      className={`w-5 h-5 ${star <= newRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <textarea
+              rows={2}
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              placeholder="Share feedback on freshness, packaging, or delivery..."
+              className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm focus:ring-2 focus:ring-emerald-600 outline-none"
+              required
+            />
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" size="sm" isLoading={isSubmittingReview}>
+                Post Review
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {reviews.length === 0 ? (
+          <p className="text-sm text-slate-500 text-center py-6">No reviews yet. Be the first buyer to review this harvest!</p>
+        ) : (
+          <div className="space-y-3">
+            {reviews.map((rev) => (
+              <div key={rev.id} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/50 flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="text-sm font-bold text-slate-900">{rev.userName}</strong>
+                    <span className="inline-flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`w-3.5 h-3.5 ${s <= rev.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
+                        />
+                      ))}
+                    </span>
+                    <span className="text-xs text-slate-400">{new Date(rev.createdAt).toLocaleDateString()}</span>
+                  </div>
+                  <p className="text-sm text-slate-600 leading-relaxed">{rev.comment}</p>
+                </div>
+                {(role === 'ADMIN' || user?.id === rev.userId) && (
+                  <button
+                    onClick={() => handleDeleteReview(rev.id)}
+                    aria-label="Delete review"
+                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Related Products Section */}

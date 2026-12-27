@@ -7,7 +7,7 @@ import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 import { useNotifications } from '../../context/NotificationContext';
-import { ArrowLeft, Image as ImageIcon, Tractor } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon } from 'lucide-react';
 
 export const AddFarmPage: React.FC = () => {
   const { user } = useAuth();

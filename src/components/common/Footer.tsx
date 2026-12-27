@@ -1,21 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sprout, Mail, Phone, MapPin, Heart, ShieldCheck, Truck, RefreshCw } from 'lucide-react';
+import { Sprout, Mail, Phone, MapPin, ShieldCheck, Truck, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { Modal } from './Modal';
 
 export const Footer: React.FC = () => {
   const navigate = useNavigate();
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
 
   const handleMarketplaceClick = (e: React.MouseEvent) => {
-    if (!isAuthenticated || role !== 'BUYER') {
+    if (!isAuthenticated) {
       e.preventDefault();
       navigate('/login', { state: { from: { pathname: '/marketplace' } } });
     }
   };
   return (
     <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 pt-12 pb-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+      <div className="agri-container space-y-12">
         {/* Value Proposition Highlights */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-10 border-b border-slate-800 text-slate-300">
           <div className="flex items-center gap-4 bg-slate-800/50 p-4 rounded-2xl border border-slate-800">
@@ -117,11 +119,48 @@ export const Footer: React.FC = () => {
         <div className="pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
           <p>© {new Date().getFullYear()} AgriLink Sri Lanka. All rights reserved.</p>
           <div className="flex items-center gap-6 text-slate-400">
-            <a href="#" onClick={(e) => e.preventDefault()} className="hover:text-emerald-400 transition-colors">Privacy Policy</a>
-            <a href="#" onClick={(e) => e.preventDefault()} className="hover:text-emerald-400 transition-colors">Terms of Service</a>
+            <button type="button" onClick={() => setLegalModal('privacy')} className="hover:text-emerald-400 transition-colors cursor-pointer">
+              Privacy Policy
+            </button>
+            <button type="button" onClick={() => setLegalModal('terms')} className="hover:text-emerald-400 transition-colors cursor-pointer">
+              Terms of Service
+            </button>
           </div>
         </div>
       </div>
+
+      <Modal
+        isOpen={legalModal !== null}
+        onClose={() => setLegalModal(null)}
+        title={legalModal === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}
+        maxWidth="lg"
+      >
+        {legalModal === 'privacy' ? (
+          <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
+            <p>
+              <strong>Demo Environment Notice:</strong> AgriLink Sri Lanka currently operates in frontend demo mode using browser <code>localStorage</code>. No personal data is transmitted to external servers.
+            </p>
+            <p>
+              Account details, farm records, products, orders, reviews, and favorites remain strictly in your local browser storage and can be cleared anytime.
+            </p>
+            <p>
+              Before production deployment, connect a secure backend with encrypted password hashing, HTTPS, and formal privacy compliance.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
+            <p>
+              <strong>Demo Platform Usage:</strong> AgriLink Sri Lanka connects farmers, buyers, and administrators in a simulated agricultural marketplace workspace.
+            </p>
+            <p>
+              Market prices displayed as <em>Reference / Simulated</em> are sample figures for demonstration and should not be used for financial settlement without verifying official Dedicated Economic Centre bulletins.
+            </p>
+            <p>
+              All orders, inventory adjustments, and reviews created in demo mode are stored locally for evaluation.
+            </p>
+          </div>
+        )}
+      </Modal>
     </footer>
   );
 };

@@ -1,23 +1,52 @@
+import axios from 'axios';
 import { User, UserRole } from '../types';
-import { getStoredData, setStoredData, STORAGE_KEYS, initializeStorage } from '../utils/storage';
+import { apiClient } from './apiClient';
 
-initializeStorage();
+interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+  timestamp: string;
+}
+
+interface ApiErrorResponse {
+  message?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+const getErrorMessage = (error: unknown): Error => {
+  if (axios.isAxiosError<ApiErrorResponse>(error)) {
+    const response = error.response;
+    const fieldMessage = response?.data?.fieldErrors
+      ? Object.values(response.data.fieldErrors)[0]
+      : undefined;
+    return new Error(
+      fieldMessage || response?.data?.message || error.message || 'API request failed'
+    );
+  }
+  return error instanceof Error ? error : new Error('API request failed');
+};
 
 export const authService = {
+  async checkEmailExists(_email: string): Promise<boolean> {
+    throw new Error(
+      'Password reset email lookup is unavailable until backend email infrastructure is configured.'
+    );
+  },
+
   async login(email: string, password?: string): Promise<User> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const users: User[] = getStoredData(STORAGE_KEYS.USERS, []);
-    const found = users.find((u) => u.email.toLowerCase() === email.toLowerCase());
-
-    if (!found) {
-      throw new Error('Invalid email or password');
+    if (!password) {
+      throw new Error('Password is required');
     }
-    if (found.status === 'SUSPENDED') {
-      throw new Error('Your account has been suspended. Please contact admin.');
+    try {
+      const response = await apiClient.post<ApiResponse<User>>('/auth/login', {
+        email: email.trim(),
+        password,
+      });
+      return response.data.data;
+    } catch (error) {
+      throw getErrorMessage(error);
     }
-
-    setStoredData(STORAGE_KEYS.CURRENT_USER, found);
-    return found;
   },
 
   async register(data: {
@@ -28,77 +57,77 @@ export const authService = {
     role: UserRole;
     password?: string;
   }): Promise<User> {
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    const users: User[] = getStoredData(STORAGE_KEYS.USERS, []);
-    
-    if (users.some((u) => u.email.toLowerCase() === data.email.toLowerCase())) {
-      throw new Error('An account with this email already exists.');
+    if (!data.password) {
+      throw new Error('Password is required');
     }
-
-    const newUser: User = {
-      id: `user-${Date.now()}`,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      email: data.email,
-      phone: data.phone,
-      role: data.role,
-      district: 'Colombo',
-      address: 'Not specified',
-      status: 'ACTIVE',
-      registeredAt: new Date().toISOString().split('T')[0],
-      avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${data.firstName}`,
-    };
-
-    users.push(newUser);
-    setStoredData(STORAGE_KEYS.USERS, users);
-    setStoredData(STORAGE_KEYS.CURRENT_USER, newUser);
-    return newUser;
+    try {
+      const response = await apiClient.post<ApiResponse<User>>('/auth/register', {
+        firstName: data.firstName.trim(),
+        lastName: data.lastName.trim(),
+        email: data.email.trim(),
+        phone: data.phone.trim(),
+        role: data.role,
+        password: data.password,
+      });
+      return response.data.data;
+    } catch (error) {
+      throw getErrorMessage(error);
+    }
   },
 
   async getCurrentUser(): Promise<User | null> {
-    return getStoredData<User | null>(STORAGE_KEYS.CURRENT_USER, null);
+    try {
+      const response = await apiClient.get<ApiResponse<User>>('/auth/me');
+      return response.data.data;
+    } catch (error) {
+      if (axios.isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0)) {
+        return null;
+      }
+      throw getErrorMessage(error);
+    }
   },
 
   async logout(): Promise<void> {
-    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+    try {
+      await apiClient.post<ApiResponse<void>>('/auth/logout');
+    } catch (error) {
+      throw getErrorMessage(error);
+    }
   },
 
   async updateProfile(userId: string, updates: Partial<User>): Promise<User> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const users: User[] = getStoredData(STORAGE_KEYS.USERS, []);
-    const index = users.findIndex((u) => u.id === userId);
-    if (index === -1) throw new Error('User not found');
-
-    const updatedUser = { ...users[index], ...updates };
-    users[index] = updatedUser;
-    setStoredData(STORAGE_KEYS.USERS, users);
-
-    const currentUser = getStoredData<User | null>(STORAGE_KEYS.CURRENT_USER, null);
-    if (currentUser?.id === userId) {
-      setStoredData(STORAGE_KEYS.CURRENT_USER, updatedUser);
+    void userId;
+    try {
+      const response = await apiClient.patch<ApiResponse<User>>('/users/me', {
+        firstName: updates.firstName,
+        lastName: updates.lastName,
+        email: updates.email,
+        phone: updates.phone,
+        district: updates.district,
+        address: updates.address,
+        avatarUrl: updates.avatarUrl,
+      });
+      return response.data.data;
+    } catch (error) {
+      throw getErrorMessage(error);
     }
-    return updatedUser;
   },
 
   async changePassword(userId: string, currentPass: string, newPass: string): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    if (!currentPass || !newPass) throw new Error('Password cannot be empty');
-    if (newPass.length < 6) throw new Error('New password must be at least 6 characters');
+    void userId;
+    try {
+      await apiClient.post<ApiResponse<void>>('/auth/change-password', {
+        currentPassword: currentPass,
+        newPassword: newPass,
+      });
+    } catch (error) {
+      throw getErrorMessage(error);
+    }
   },
 
-  async resetPassword(email: string, newPass: string): Promise<User> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const users: User[] = getStoredData(STORAGE_KEYS.USERS, []);
-    const index = users.findIndex((u) => u.email.toLowerCase() === email.toLowerCase());
-
-    if (index === -1) {
-      throw new Error('No account registered with this email address.');
-    }
-
-    const updatedUser = { ...users[index] };
-    users[index] = updatedUser;
-    setStoredData(STORAGE_KEYS.USERS, users);
-    setStoredData(STORAGE_KEYS.CURRENT_USER, updatedUser);
-    return updatedUser;
-  }
+  async resetPassword(_email: string, _newPass: string): Promise<User> {
+    throw new Error(
+      'Password reset is unavailable until backend email infrastructure is configured.'
+    );
+  },
 };

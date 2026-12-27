@@ -103,7 +103,7 @@ export const LoginPage: React.FC = () => {
         {/* Quick Demo Credentials Switcher */}
         <div className="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200 space-y-2 text-xs">
           <span className="font-bold text-emerald-900 uppercase tracking-wider block text-[10px]">
-            Instant Demo Account Sign-In
+            Instant Demo Account Sign-In (Password: password123 · Local Storage Mode)
           </span>
           <div className="grid grid-cols-3 gap-2">
             <button

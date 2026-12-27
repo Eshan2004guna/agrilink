@@ -1,11 +1,23 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/feedback/EmptyState';
-import { Bell, CheckCheck, Trash2, Clock, ShoppingBag, Sprout } from 'lucide-react';
+import { Bell, CheckCheck, Trash2, ShoppingBag, Sprout, ArrowRight } from 'lucide-react';
 
 export const NotificationsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { role } = useAuth();
   const { notifications, markAsRead, markAllAsRead, deleteNotification } = useNotifications();
+
+  const handleOpenOrder = async (notifId: string, orderId?: string) => {
+    if (!orderId) return;
+    await markAsRead(notifId);
+    if (role === 'FARMER') navigate(`/farmer/orders/${orderId}`);
+    else if (role === 'BUYER') navigate(`/buyer/orders/${orderId}`);
+    else if (role === 'ADMIN') navigate('/admin/orders');
+  };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -74,6 +86,15 @@ export const NotificationsPage: React.FC = () => {
                   <span className="text-[10px] text-slate-400 block pt-1">
                     {new Date(notif.createdAt).toLocaleString()}
                   </span>
+                  {notif.orderId && (
+                    <button
+                      onClick={() => handleOpenOrder(notif.id, notif.orderId)}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline pt-1 cursor-pointer"
+                    >
+                      <span>View Order</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
 

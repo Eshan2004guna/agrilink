@@ -1,7 +1,6 @@
 import React from 'react';
 import { SRI_LANKA_DISTRICTS } from '../../types';
-import { Filter, RotateCcw } from 'lucide-react';
-import { Button } from '../common/Button';
+import { RotateCcw, Filter } from 'lucide-react';
 import { Select } from '../common/Select';
 
 interface FilterPanelProps {

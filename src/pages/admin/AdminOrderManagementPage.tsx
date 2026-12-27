@@ -9,7 +9,7 @@ import { Pagination } from '../../components/common/Pagination';
 import { Modal } from '../../components/common/Modal';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { EmptyState } from '../../components/feedback/EmptyState';
-import { ShoppingBag, Eye, MapPin, Phone, User } from 'lucide-react';
+import { ShoppingBag, Eye } from 'lucide-react';
 
 export const AdminOrderManagementPage: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -39,6 +39,10 @@ export const AdminOrderManagementPage: React.FC = () => {
   useEffect(() => {
     loadOrders();
   }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedStatus]);
 
   const filteredOrders = orders.filter((o) => {
     const matchesSearch =

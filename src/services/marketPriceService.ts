@@ -18,6 +18,7 @@ export interface MarketPriceItem {
   history7Days: PricePoint[];
   updatedAt: string;
   imageUrl: string;
+  source?: 'SIMULATED_REFERENCE' | 'MANUAL_ADMIN';
 }
 
 const MOCK_MARKET_PRICES: MarketPriceItem[] = [
@@ -215,14 +216,27 @@ const MOCK_MARKET_PRICES: MarketPriceItem[] = [
   },
 ];
 
+import { getStoredData, setStoredData, STORAGE_KEYS } from '../utils/storage';
+
+const loadMarketPrices = (): MarketPriceItem[] => {
+  const stored = getStoredData<MarketPriceItem[] | null>(STORAGE_KEYS.MARKET_PRICES, null);
+  if (stored && stored.length > 0) return stored;
+  const seeded = MOCK_MARKET_PRICES.map((item) => ({
+    ...item,
+    source: item.source || ('SIMULATED_REFERENCE' as const),
+  }));
+  setStoredData(STORAGE_KEYS.MARKET_PRICES, seeded);
+  return seeded;
+};
+
 export const marketPriceService = {
   async getMarketPrices(filters?: {
     economicCentre?: string;
     category?: string;
     search?: string;
   }): Promise<MarketPriceItem[]> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    let result = [...MOCK_MARKET_PRICES];
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    let result = [...loadMarketPrices()];
 
     if (filters?.economicCentre && filters.economicCentre !== 'ALL') {
       result = result.filter((item) => item.economicCentre === filters.economicCentre);
@@ -233,7 +247,7 @@ export const marketPriceService = {
     }
 
     if (filters?.search) {
-      const q = filters.search.toLowerCase();
+      const q = filters.search.trim().toLowerCase();
       result = result.filter(
         (item) =>
           item.cropName.toLowerCase().includes(q) ||
@@ -246,8 +260,69 @@ export const marketPriceService = {
   },
 
   async getMarketPriceById(id: string): Promise<MarketPriceItem | null> {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    return loadMarketPrices().find((item) => item.id === id) || null;
+  },
+
+  async createMarketPrice(data: Omit<MarketPriceItem, 'id' | 'updatedAt' | 'history7Days' | 'source'>): Promise<MarketPriceItem> {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const list = loadMarketPrices();
+    const newItem: MarketPriceItem = {
+      ...data,
+      id: `mkt-${Date.now()}`,
+      updatedAt: `Manual · ${new Date().toLocaleDateString()}`,
+      source: 'MANUAL_ADMIN',
+      history7Days: [
+        { date: 'Mon', price: data.wholesalePrice },
+        { date: 'Tue', price: data.wholesalePrice },
+        { date: 'Wed', price: data.wholesalePrice },
+        { date: 'Thu', price: data.wholesalePrice },
+        { date: 'Fri', price: data.wholesalePrice },
+        { date: 'Sat', price: data.wholesalePrice },
+        { date: 'Sun', price: data.wholesalePrice },
+      ],
+    };
+    list.unshift(newItem);
+    setStoredData(STORAGE_KEYS.MARKET_PRICES, list);
+    return newItem;
+  },
+
+  async updateMarketPrice(id: string, updates: Partial<MarketPriceItem>): Promise<MarketPriceItem> {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const list = loadMarketPrices();
+    const idx = list.findIndex((item) => item.id === id);
+    if (idx === -1) throw new Error('Market price entry not found');
+
+    const prev = list[idx];
+    const nextWholesale = updates.wholesalePrice ?? prev.wholesalePrice;
+    const priceDiff = nextWholesale - prev.wholesalePrice;
+    const nextTrend: MarketPriceItem['trend'] =
+      updates.trend ?? (priceDiff > 0 ? 'UP' : priceDiff < 0 ? 'DOWN' : prev.trend);
+    const nextChange = updates.priceChange ?? (priceDiff !== 0 ? priceDiff : prev.priceChange);
+    const nextHistory =
+      nextWholesale !== prev.wholesalePrice
+        ? [...prev.history7Days.slice(1), { date: 'Today', price: nextWholesale }]
+        : prev.history7Days;
+
+    const updated: MarketPriceItem = {
+      ...prev,
+      ...updates,
+      wholesalePrice: nextWholesale,
+      priceChange: nextChange,
+      trend: nextTrend,
+      history7Days: nextHistory,
+      source: 'MANUAL_ADMIN',
+      updatedAt: `Updated ${new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
+    };
+    list[idx] = updated;
+    setStoredData(STORAGE_KEYS.MARKET_PRICES, list);
+    return updated;
+  },
+
+  async deleteMarketPrice(id: string): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 150));
-    return MOCK_MARKET_PRICES.find((item) => item.id === id) || null;
+    const list = loadMarketPrices().filter((item) => item.id !== id);
+    setStoredData(STORAGE_KEYS.MARKET_PRICES, list);
   },
 
   getEconomicCentres(): string[] {
