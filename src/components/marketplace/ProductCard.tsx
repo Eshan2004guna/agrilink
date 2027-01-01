@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Product } from '../../types';
 import { MapPin, ShoppingBag, Star, Heart } from 'lucide-react';
@@ -6,39 +6,33 @@ import { Button } from '../common/Button';
 import { useCart } from '../../context/CartContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
-import { favoritesService } from '../../services/favoritesService';
+import { useFavorites } from '../../context/FavoritesContext';
 
 interface ProductCardProps {
   product: Product;
-  onFavoriteChange?: () => void;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product, onFavoriteChange }) => {
+export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart } = useCart();
   const { showToast } = useNotifications();
   const navigate = useNavigate();
   const { user, isAuthenticated, role } = useAuth();
-  const favKey = user && role === 'BUYER' ? `${user.id}:${product.id}` : '';
-  const [favOverride, setFavOverride] = useState<{ key: string; value: boolean } | null>(null);
-  const isFav =
-    favOverride && favOverride.key === favKey
-      ? favOverride.value
-      : user && role === 'BUYER'
-      ? favoritesService.isFavorite(user.id, product.id)
-      : false;
+  const favorites=useFavorites();
+  const isFav=role==='BUYER' && favorites.favoriteIds.includes(product.id);
 
-  const handleToggleFavorite = (e: React.MouseEvent) => {
+  const handleToggleFavorite = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (!user || role !== 'BUYER') {
       showToast('Sign in as a Buyer to save favorite products.', 'info');
       return;
     }
-    const updated = favoritesService.toggleFavorite(user.id, product.id);
-    const nowFav = updated.includes(product.id);
-    setFavOverride({ key: favKey, value: nowFav });
-    showToast(nowFav ? `Saved "${product.name}" to favorites.` : `Removed "${product.name}" from favorites.`, 'info');
-    onFavoriteChange?.();
+    try {
+      await favorites.setFavorite(product.id,!isFav);
+      showToast(isFav ? 'Removed from favorites.' : 'Saved to favorites!', 'info');
+    } catch(err) {
+      showToast(err instanceof Error?err.message:'Unable to save favorite','error');
+    }
   };
 
   const isOutOfStock = product.availableQuantity <= 0 || product.status === 'OUT_OF_STOCK' || product.status === 'ARCHIVED';
@@ -90,7 +84,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onFavoriteCha
         </span>
         {/* Rating Badge & Favorite Toggle */}
         <div className="absolute top-3 right-3 flex items-center gap-1.5">
-          {product.rating && (
+          {product.rating != null && (
             <span className="bg-amber-400 text-slate-950 text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-xs">
               <Star className="w-3 h-3 fill-slate-950" />
               {product.rating}
@@ -100,8 +94,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onFavoriteCha
             <button
               type="button"
               onClick={handleToggleFavorite}
+              disabled={favorites.isLoading||favorites.isSaving||!!favorites.error}
+              title={favorites.error||undefined}
+              aria-pressed={isFav}
               aria-label={isFav ? 'Remove from favorites' : 'Save to favorites'}
-              className={`w-7 h-7 rounded-full flex items-center justify-center backdrop-blur-md transition-colors shadow-xs cursor-pointer ${
+              className={`w-7 h-7 rounded-full flex items-center justify-center backdrop-blur-md transition-colors shadow-xs cursor-pointer disabled:opacity-50 ${
                 isFav ? 'bg-red-500 text-white' : 'bg-white/90 text-slate-600 hover:text-red-500'
               }`}
             >

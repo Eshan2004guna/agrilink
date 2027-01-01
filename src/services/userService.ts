@@ -1,20 +1,20 @@
-import { User } from '../types';
-import { getStoredData, setStoredData, STORAGE_KEYS } from '../utils/storage';
+import axios from 'axios';
+import type { User, UserStatus } from '../types';
+import { apiClient } from './apiClient';
 
-export const userService = {
-  async getAllUsers(): Promise<User[]> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    return getStoredData<User[]>(STORAGE_KEYS.USERS, []);
-  },
-
-  async updateUserStatus(userId: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<User> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const users = getStoredData<User[]>(STORAGE_KEYS.USERS, []);
-    const idx = users.findIndex((u) => u.id === userId);
-    if (idx === -1) throw new Error('User not found');
-
-    users[idx].status = status;
-    setStoredData(STORAGE_KEYS.USERS, users);
-    return users[idx];
+interface ApiResponse<T> { success: boolean; data: T }
+async function request<T>(call: () => Promise<{ data: ApiResponse<T> }>): Promise<T> {
+  try { return (await call()).data.data; }
+  catch (error) {
+    if (axios.isAxiosError(error)) throw new Error(error.response?.data?.message || error.message || 'User API request failed', { cause: error });
+    throw error;
   }
+}
+export const userService = {
+  getAllUsers(): Promise<User[]> {
+    return request(() => apiClient.get<ApiResponse<User[]>>('/admin/users'));
+  },
+  updateUserStatus(userId: string, status: UserStatus): Promise<User> {
+    return request(() => apiClient.patch<ApiResponse<User>>(`/admin/users/${encodeURIComponent(userId)}/status`, { status }));
+  },
 };

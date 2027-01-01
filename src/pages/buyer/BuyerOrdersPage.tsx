@@ -18,6 +18,7 @@ export const BuyerOrdersPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All Statuses');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError,setLoadError]=useState("");
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -26,11 +27,13 @@ export const BuyerOrdersPage: React.FC = () => {
   const loadOrders = async () => {
     if (!user) return;
     setIsLoading(true);
+    setLoadError("");
     try {
       const data = await orderService.getOrders('BUYER', user.id);
       setOrders(data);
     } catch (err) {
-      console.error(err);
+      setOrders([]);
+      setLoadError(err instanceof Error?err.message:"Unable to load orders");
     } finally {
       setIsLoading(false);
     }
@@ -85,6 +88,8 @@ export const BuyerOrdersPage: React.FC = () => {
 
       {isLoading ? (
         <LoadingSpinner fullPage={false} message="Loading order history..." />
+      ) : loadError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 space-y-3"><p className="text-sm text-red-700">{loadError}</p><Button variant="outline" onClick={loadOrders}>Retry</Button></div>
       ) : filteredOrders.length === 0 ? (
         <EmptyState
           icon={<ShoppingBag className="w-10 h-10" />}

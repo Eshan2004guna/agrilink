@@ -63,6 +63,12 @@ public class User {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name="session_revision", nullable=false)
+    private long sessionRevision;
+
+    public long getSessionRevision() { return sessionRevision; }
+    public void setSessionRevision(long revision) { this.sessionRevision=revision; }
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;

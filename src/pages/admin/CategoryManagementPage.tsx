@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { categoryService } from '../../services/categoryService';
-import { activityLogService } from '../../services/activityLogService';
-import { useAuth } from '../../context/AuthContext';
 import { Category } from '../../types';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
@@ -12,11 +10,11 @@ import { useNotifications } from '../../context/NotificationContext';
 import { Layers, Plus, Edit, Trash2 } from 'lucide-react';
 
 export const CategoryManagementPage: React.FC = () => {
-  const { user } = useAuth();
   const { showToast } = useNotifications();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -31,11 +29,13 @@ export const CategoryManagementPage: React.FC = () => {
 
   const loadCategories = async () => {
     setIsLoading(true);
+    setLoadError('');
     try {
-      const data = await categoryService.getCategories();
+      const data = await categoryService.getAdminCategories();
       setCategories(data);
     } catch (err) {
-      console.error(err);
+      setCategories([]);
+      setLoadError(err instanceof Error ? err.message : 'Unable to load categories');
     } finally {
       setIsLoading(false);
     }
@@ -67,23 +67,11 @@ export const CategoryManagementPage: React.FC = () => {
     try {
       if (editingCategory) {
         await categoryService.updateCategory(editingCategory.id, name, description);
-        activityLogService.log({
-          actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
-          actorRole: 'ADMIN',
-          action: 'Updated category',
-          details: `${editingCategory.name} → ${name.trim()}`,
-          category: 'CATEGORY',
-        });
+
         showToast('Category updated successfully', 'success');
       } else {
         await categoryService.createCategory(name, description);
-        activityLogService.log({
-          actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
-          actorRole: 'ADMIN',
-          action: 'Created category',
-          details: name.trim(),
-          category: 'CATEGORY',
-        });
+
         showToast('New category created', 'success');
       }
       setIsModalOpen(false);
@@ -99,15 +87,9 @@ export const CategoryManagementPage: React.FC = () => {
     if (!deleteTargetId) return;
     setIsDeleting(true);
     try {
-      const cat = categories.find((c) => c.id === deleteTargetId);
+
       await categoryService.deleteCategory(deleteTargetId);
-      activityLogService.log({
-        actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
-        actorRole: 'ADMIN',
-        action: 'Deleted category',
-        details: cat?.name || deleteTargetId,
-        category: 'CATEGORY',
-      });
+
       showToast('Category removed', 'info');
       setDeleteTargetId(null);
       loadCategories();
@@ -137,6 +119,13 @@ export const CategoryManagementPage: React.FC = () => {
 
       {isLoading ? (
         <LoadingSpinner fullPage={false} message="Loading categories..." />
+      ) : loadError ? (
+        <div role="alert" className="bg-white rounded-xl border border-red-200 p-6 space-y-3">
+          <p className="text-sm text-red-700">{loadError}</p>
+          <Button variant="outline" onClick={loadCategories}>Retry</Button>
+        </div>
+      ) : categories.length === 0 ? (
+        <p className="p-6 text-sm text-slate-500">No catalog categories. Create a category to get started.</p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {categories.map((cat) => (
@@ -147,7 +136,7 @@ export const CategoryManagementPage: React.FC = () => {
                     <Layers className="w-5 h-5" />
                   </div>
                   <span className="text-xs text-slate-400 font-medium">
-                    {cat.productCount} Listed Items
+                    {cat.cropCount ?? 0} persisted crops · {cat.productCount} persisted listings
                   </span>
                 </div>
                 <h3 className="font-bold text-slate-900 text-lg">{cat.name}</h3>
@@ -213,7 +202,7 @@ export const CategoryManagementPage: React.FC = () => {
         onClose={() => setDeleteTargetId(null)}
         onConfirm={handleDeleteConfirm}
         title="Delete Category"
-        message="Are you sure you want to delete this category?"
+        message="Delete this category? Categories used by persisted crops or persisted product listings cannot be deleted."
         isLoading={isDeleting}
       />
     </div>

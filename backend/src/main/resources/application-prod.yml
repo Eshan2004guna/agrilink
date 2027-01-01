@@ -1,19 +1,40 @@
 spring:
   jpa:
     show-sql: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+        same-site: lax
 
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health
   endpoint:
     health:
       show-details: never
 
 springdoc:
   api-docs:
-    enabled: ${OPENAPI_ENABLED:false}
+    enabled: false
   swagger-ui:
-    enabled: ${OPENAPI_ENABLED:false}
+    enabled: false
 
 logging:
   level:
     root: INFO
     lk.agrilink: INFO
+
+
+# Production is intended to be served over HTTPS, same origin via reverse proxy.
+# Explicit HTTPS origins are optional for separately hosted approved clients.
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}

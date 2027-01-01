@@ -128,8 +128,8 @@ export const ProfilePage: React.FC = () => {
               label="Email Address"
               type="email"
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              disabled={!isEditing}
+              disabled
+              helperText="Login email cannot be changed without verified account recovery."
               leftIcon={<Mail className="w-4 h-4" />}
               required
             />

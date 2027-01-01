@@ -8,10 +8,12 @@ export const MarketTicker: React.FC = () => {
 
   useEffect(() => {
     const loadPrices = async () => {
-      const data = await marketPriceService.getMarketPrices();
-      setItems(data);
+      try{setItems(await marketPriceService.getMarketPrices());}catch{setItems([]);}
     };
-    loadPrices();
+    void loadPrices();
+    const tick=window.setInterval(loadPrices,60000);
+    window.addEventListener("focus",loadPrices);
+    return()=>{window.clearInterval(tick);window.removeEventListener("focus",loadPrices);};
   }, []);
 
   if (items.length === 0) return null;
@@ -21,11 +23,11 @@ export const MarketTicker: React.FC = () => {
       <div className="agri-container flex items-center justify-between gap-4">
         {/* Left Tag */}
         <div className="flex items-center gap-2 shrink-0 pr-3 border-r border-slate-800">
-          <span className="w-2 h-2 rounded-full bg-amber-400" title="Simulated reference prices" />
+          <span className="w-2 h-2 rounded-full bg-amber-400" title="Admin-maintained reference prices" />
           <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
             <BarChart3 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Market Reference Index</span>
-            <span className="hidden lg:inline text-[10px] font-semibold text-amber-300/90 normal-case">(Demo)</span>
+            <span className="hidden lg:inline text-[10px] font-semibold text-amber-300/90 normal-case">(Manual)</span>
           </div>
         </div>
 

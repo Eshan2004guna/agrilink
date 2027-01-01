@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/orderService';
 import { productService } from '../../services/productService';
-import { favoritesService } from '../../services/favoritesService';
+import { useFavorites } from '../../context/FavoritesContext';
 import { Order, Product } from '../../types';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
 import { ProductCard } from '../../components/marketplace/ProductCard';
@@ -17,35 +17,27 @@ export const BuyerDashboardPage: React.FC = () => {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [recommended, setRecommended] = useState<Product[]>([]);
-  const [favorites, setFavorites] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const loadFavorites = async () => {
-    if (!user) return;
-    const favIds = favoritesService.getFavoriteIds(user.id);
-    if (favIds.length === 0) {
-      setFavorites([]);
-      return;
-    }
-    const allProds = await productService.getProducts({ excludeArchived: true });
-    setFavorites(allProds.filter((p) => favIds.includes(p.id)));
-  };
+  const [catalog,setCatalog]=useState<Product[]>([]);
+  const [isLoading,setIsLoading]=useState(true);
+  const [loadError,setLoadError]=useState<string|null>(null);
+  const saved=useFavorites();
+  const favorites=catalog.filter(p=>saved.favoriteIds.includes(p.id));
 
   useEffect(() => {
     const loadBuyerData = async () => {
       if (!user) return;
       setIsLoading(true);
+      setLoadError(null);
       try {
         const [userOrders, allProds] = await Promise.all([
           orderService.getOrders('BUYER', user.id),
           productService.getProducts({ excludeArchived: true }),
         ]);
-        const favIds = favoritesService.getFavoriteIds(user.id);
         setOrders(userOrders);
         setRecommended(allProds.filter((p) => p.isFeatured).slice(0, 3));
-        setFavorites(allProds.filter((p) => favIds.includes(p.id)));
+        setCatalog(allProds);
       } catch (err) {
-        console.error(err);
+        setLoadError(err instanceof Error?err.message:"Unable to load dashboard");
       } finally {
         setIsLoading(false);
       }
@@ -61,6 +53,7 @@ export const BuyerDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-8">
+      {loadError&&<div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{loadError}</div>}
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -165,14 +158,16 @@ export const BuyerDashboardPage: React.FC = () => {
             <span>Saved Favorites ({favorites.length})</span>
           </h3>
         </div>
-        {favorites.length === 0 ? (
+        {saved.error ? (
+          <div role="alert" className="bg-red-50 rounded-xl p-4 text-sm text-red-700">{saved.error} <Button variant="outline" size="sm" onClick={()=>void saved.reload()}>Retry</Button></div>
+        ) : saved.isLoading ? <LoadingSpinner message="Loading favorites..." /> : favorites.length === 0 ? (
           <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center text-sm text-slate-500">
             Tap the heart icon on any product in the marketplace to save it here for quick reordering.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
             {favorites.map((prod) => (
-              <ProductCard key={prod.id} product={prod} onFavoriteChange={loadFavorites} />
+              <ProductCard key={prod.id} product={prod} />
             ))}
           </div>
         )}
@@ -190,7 +185,7 @@ export const BuyerDashboardPage: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
           {recommended.map((prod) => (
-            <ProductCard key={prod.id} product={prod} onFavoriteChange={loadFavorites} />
+            <ProductCard key={prod.id} product={prod} />
           ))}
         </div>
       </div>

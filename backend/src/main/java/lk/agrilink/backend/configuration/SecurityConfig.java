@@ -1,6 +1,13 @@
 package lk.agrilink.backend.configuration;
 
 import lk.agrilink.backend.security.SecurityProblemHandler;
+import lk.agrilink.backend.security.ActiveAccountFilter;
+import lk.agrilink.backend.security.AuthRateLimiter;
+import lk.agrilink.backend.security.AuthRateLimitFilter;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.web.csrf.CsrfFilter;
+import lk.agrilink.backend.repository.UserRepository;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import lk.agrilink.backend.security.CompatibleCsrfTokenRequestHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -58,11 +65,21 @@ public class SecurityConfig {
             CorsConfigurationSource corsConfigurationSource,
             SecurityProblemHandler problemHandler,
             AuthenticationProvider authenticationProvider,
-            SecurityContextRepository securityContextRepository
+            SecurityContextRepository securityContextRepository,
+            UserRepository users,
+            @Value("${server.servlet.session.cookie.secure:false}") boolean secureCookies,
+            @Value("${server.servlet.session.cookie.same-site:lax}") String sameSite,
+            @Value("${app.security.auth.window-seconds:60}") long windowSeconds,
+            @Value("${app.security.auth.max-keys:10000}") int maxKeys,
+            @Value("${app.security.auth.login-limit:30}") int loginLimit,
+            @Value("${app.security.auth.registration-limit:10}") int registrationLimit,
+            @Value("${app.security.auth.password-limit:10}") int passwordLimit
     ) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookieName("XSRF-TOKEN");
         csrfRepository.setHeaderName("X-XSRF-TOKEN");
+        csrfRepository.setCookieCustomizer(cookie -> cookie.secure(secureCookies).sameSite(sameSite));
+        AuthRateLimiter rateLimiter = new AuthRateLimiter(windowSeconds,maxKeys,() -> System.nanoTime()/1_000_000);
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -80,8 +97,10 @@ public class SecurityConfig {
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler)
                 )
+                .addFilterAfter(new AuthRateLimitFilter(rateLimiter,problemHandler,loginLimit,registrationLimit,passwordLimit), CsrfFilter.class)
+                .addFilterBefore(new ActiveAccountFilter(users), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf", "/api/categories", "/api/categories/*", "/api/products", "/api/products/*", "/api/products/*/reviews", "/api/market-prices", "/api/market-prices/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
                         .requestMatchers("/actuator/health", "/v3/api-docs/**", "/swagger-ui/**").permitAll()

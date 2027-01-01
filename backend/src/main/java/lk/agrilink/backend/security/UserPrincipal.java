@@ -15,7 +15,8 @@ public record UserPrincipal(
         String email,
         String passwordHash,
         UserRole role,
-        UserStatus status
+        UserStatus status,
+        long sessionRevision
 ) implements UserDetails {
 
     @Override

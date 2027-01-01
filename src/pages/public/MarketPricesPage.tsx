@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { marketPriceService, MarketPriceItem } from '../../services/marketPriceService';
+import { marketPriceService, MarketPriceItem, marketTimestamp } from '../../services/marketPriceService';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
 import {
@@ -10,7 +10,6 @@ import {
   TrendingUp,
   TrendingDown,
   Minus,
-  Sparkles,
   RefreshCw,
   ShoppingBag,
   Info
@@ -22,6 +21,8 @@ export const MarketPricesPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [error,setError]=useState<string|null>(null);
+  const [reload,setReload]=useState(0);
   const [selectedItemForTrend, setSelectedItemForTrend] = useState<MarketPriceItem | null>(null);
 
   const navigate = useNavigate();
@@ -29,54 +30,21 @@ export const MarketPricesPage: React.FC = () => {
   const economicCentres = marketPriceService.getEconomicCentres();
   const categories = marketPriceService.getCategories();
 
-  const loadPrices = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await marketPriceService.getMarketPrices({
-        economicCentre: selectedHub,
-        category: selectedCategory,
-        search: searchQuery,
-      });
-      setPrices(data);
-      setSelectedItemForTrend((prev) => {
-        if (data.length === 0) return null;
-        if (prev && data.some((item) => item.id === prev.id)) return prev;
-        return data[0];
-      });
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedHub, selectedCategory, searchQuery]);
-
   useEffect(() => {
-    let active = true;
-    const run = async () => {
-      try {
-        const data = await marketPriceService.getMarketPrices({
-          economicCentre: selectedHub,
-          category: selectedCategory,
-          search: searchQuery,
-        });
-        if (!active) return;
+    let active=true;
+    setIsLoading(true);setError(null);
+    const run=async()=>{
+      try{
+        const data=await marketPriceService.getMarketPrices({economicCentre:selectedHub,category:selectedCategory,search:searchQuery});
+        if(!active)return;
         setPrices(data);
-        setSelectedItemForTrend((prev) => {
-          if (data.length === 0) return null;
-          if (prev && data.some((item) => item.id === prev.id)) return prev;
-          return data[0];
-        });
-      } catch (err) {
-        console.error(err);
-      } finally {
-        if (active) setIsLoading(false);
-      }
+        setSelectedItemForTrend(prev=>data.find(item=>item.id===prev?.id)??data[0]??null);
+      }catch(err){if(active){setPrices([]);setSelectedItemForTrend(null);setError(err instanceof Error?err.message:"Unable to load rates");}}
+      finally{if(active)setIsLoading(false);}
     };
-    run();
-    return () => {
-      active = false;
-    };
-  }, [selectedHub, selectedCategory, searchQuery]);
+    void run();
+    return()=>{active=false;};
+  },[selectedHub,selectedCategory,searchQuery,reload]);
 
   return (
     <div className="space-y-8 pb-16 bg-slate-50/50 min-h-screen">
@@ -92,7 +60,7 @@ export const MarketPricesPage: React.FC = () => {
             </div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-semibold">
               <Info className="w-3.5 h-3.5" />
-              <span>Simulated / Admin-Maintained Reference Data</span>
+              <span>Admin-maintained reference data</span>
             </div>
           </div>
 
@@ -102,24 +70,17 @@ export const MarketPricesPage: React.FC = () => {
                 District Market Reference Rates
               </h1>
               <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
-                Compare sample wholesale rates across Sri Lanka's Dedicated Economic Centres (Dambulla, Keppetipola, Jaffna, Meegoda, Peliyagoda) with direct AgriLink farm rates. Admins can update rates from the Admin Portal.
+                Compare manually entered wholesale, retail and direct reference rates. These are not independent live market quotes or actual marketplace selling prices.
               </p>
             </div>
 
-            <div className="bg-emerald-900/70 border border-emerald-700/80 p-4 rounded-2xl flex items-center gap-4 shrink-0 shadow-lg backdrop-blur-md">
-              <div className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-bold">
-                <Sparkles className="w-5 h-5 text-amber-300" />
-              </div>
-              <div>
-                <span className="text-[10px] uppercase font-bold text-emerald-300 block">Average Direct Savings</span>
-                <span className="text-xl font-extrabold text-white">15% - 25% Off</span>
-              </div>
-            </div>
+
           </div>
         </div>
       </section>
 
       <div className="agri-container space-y-8">
+        {error&&<div role="alert" className="bg-red-50 text-red-800 rounded-xl p-4 text-sm">{error} <Button variant="outline" size="sm" onClick={()=>setReload(n=>n+1)}>Retry</Button></div>}
         {/* Filter Controls Bar */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           {/* Top Row: Economic Centre Hub Switcher */}
@@ -175,12 +136,12 @@ export const MarketPricesPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Selected Commodity Trend View (Interactive Banner + 7-Day SVG Chart) */}
+        {/* Selected Commodity Trend View (Interactive Banner + Recorded SVG Chart) */}
         {selectedItemForTrend && (() => {
-          const hist = selectedItemForTrend.history7Days || [];
+          const hist = selectedItemForTrend.history || [];
           const values = hist.map((p) => p.price);
-          const minVal = Math.min(...values, 0);
-          const maxVal = Math.max(...values, 1);
+          const minVal = Math.min(...values);
+          const maxVal = Math.max(...values);
           const span = Math.max(maxVal - minVal, 1);
           const chartW = 360;
           const chartH = 76;
@@ -203,25 +164,25 @@ export const MarketPricesPage: React.FC = () => {
           return (
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 xl:grid-cols-12 gap-6 items-center">
               <div className="xl:col-span-4 flex items-center gap-4">
-                <img
+                {selectedItemForTrend.imageUrl?<img
                   src={selectedItemForTrend.imageUrl}
                   alt={selectedItemForTrend.cropName}
                   className="w-20 h-20 rounded-2xl object-cover border border-slate-200 shadow-xs shrink-0"
-                />
+                />:<div className="w-20 h-20 rounded-2xl bg-emerald-50 flex items-center justify-center"><BarChart3 className="w-8 h-8 text-emerald-600"/></div>}
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                       {selectedItemForTrend.economicCentre} Hub
                     </span>
                     <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                      {selectedItemForTrend.source === 'MANUAL_ADMIN' ? 'Manual Entry' : 'Simulated'}
+                      Manual Entry
                     </span>
                   </div>
                   <h3 className="text-lg font-bold text-slate-900 leading-tight truncate">
                     {selectedItemForTrend.cropName}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    {selectedItemForTrend.district} · {selectedItemForTrend.updatedAt}
+                    {selectedItemForTrend.district} · {marketTimestamp(selectedItemForTrend.updatedAt)}
                   </p>
                 </div>
               </div>
@@ -234,13 +195,13 @@ export const MarketPricesPage: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-emerald-700 block">AgriLink Direct</span>
+                  <span className="text-[10px] uppercase font-bold text-emerald-700 block">Direct Reference</span>
                   <span className="text-base font-extrabold text-emerald-700">
                     Rs. {selectedItemForTrend.agriLinkDirectPrice} <span className="text-[11px] font-normal text-slate-500">/{selectedItemForTrend.unit}</span>
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">7-Day Move</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Recorded Move</span>
                   <div className="flex items-center justify-center gap-1 font-bold text-xs mt-1">
                     {selectedItemForTrend.trend === 'UP' && (
                       <span className="text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
@@ -254,20 +215,20 @@ export const MarketPricesPage: React.FC = () => {
                     )}
                     {selectedItemForTrend.trend === 'STABLE' && (
                       <span className="text-slate-700 bg-slate-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <Minus className="w-3.5 h-3.5" /> Stable
+                        <Minus className="w-3.5 h-3.5" /> {selectedItemForTrend.history.length>1?"Stable":"First observation"}
                       </span>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* 7-Day Trend SVG Chart */}
+              {/* Recorded Trend SVG Chart */}
               <div className="xl:col-span-3 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
                 <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400 mb-1">
-                  <span>7-Day Trend (LKR)</span>
+                  <span>Last {hist.length} observations (LKR)</span>
                   <span>{hist[0]?.price} → {hist[hist.length - 1]?.price}</span>
                 </div>
-                <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-16 overflow-visible" role="img" aria-label={`7-day wholesale price trend for ${selectedItemForTrend.cropName}`}>
+                <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-16 overflow-visible" role="img" aria-label={`Recorded wholesale price trend for ${selectedItemForTrend.cropName}`}>
                   <polyline
                     fill="none"
                     stroke={strokeColor}
@@ -281,15 +242,14 @@ export const MarketPricesPage: React.FC = () => {
                     const y = chartH - padY - ((pt.price - minVal) / span) * (chartH - padY * 2);
                     return (
                       <circle key={pt.date + i} cx={x} cy={y} r="3.5" fill={strokeColor}>
-                        <title>{pt.date}: Rs. {pt.price}</title>
+                        <title>{marketTimestamp(pt.date)}: Rs. {pt.price}</title>
                       </circle>
                     );
                   })}
                 </svg>
                 <div className="flex justify-between text-[10px] text-slate-400 font-medium px-1">
-                  {hist.map((pt, i) => (
-                    <span key={pt.date + i}>{pt.date}</span>
-                  ))}
+                  {hist.length>0&&<span>{marketTimestamp(hist[0].date)}</span>}
+                  {hist.length>1&&<span>{marketTimestamp(hist[hist.length-1].date)}</span>}
                 </div>
               </div>
             </div>
@@ -304,7 +264,7 @@ export const MarketPricesPage: React.FC = () => {
               <span>Reference Commodity Price Index ({prices.length} items)</span>
             </h2>
             <button
-              onClick={loadPrices}
+              onClick={()=>setReload(n=>n+1)}
               className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1.5 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -319,8 +279,9 @@ export const MarketPricesPage: React.FC = () => {
                   <th className="py-3.5 px-4">Commodity / Crop</th>
                   <th className="py-3.5 px-4">Economic Hub</th>
                   <th className="py-3.5 px-4">Hub Wholesale Price</th>
-                  <th className="py-3.5 px-4">AgriLink Direct Price</th>
-                  <th className="py-3.5 px-4">Direct Savings</th>
+                  <th className="py-3.5 px-4">Retail Reference</th>
+                  <th className="py-3.5 px-4">Direct Reference Price</th>
+                  <th className="py-3.5 px-4">Reference Difference</th>
                   <th className="py-3.5 px-4">Trend Movement</th>
                   <th className="py-3.5 px-4 text-right">Marketplace Action</th>
                 </tr>
@@ -328,14 +289,14 @@ export const MarketPricesPage: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-500 font-medium">
+                    <td colSpan={8} className="py-10 text-center text-slate-500 font-medium">
                       Loading market prices...
                     </td>
                   </tr>
                 ) : prices.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-500 font-medium">
-                      No commodities match your selected filters.
+                    <td colSpan={8} className="py-10 text-center text-slate-500 font-medium">
+                      No reference rates match your selected filters.
                     </td>
                   </tr>
                 ) : prices.map((item) => {
@@ -352,11 +313,11 @@ export const MarketPricesPage: React.FC = () => {
                     >
                       <td className="py-3.5 px-4 font-bold text-slate-900">
                         <div className="flex items-center gap-3">
-                          <img
+                          {item.imageUrl?<img
                             src={item.imageUrl}
                             alt={item.cropName}
                             className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
-                          />
+                          />:<div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center"><BarChart3 className="w-5 h-5 text-emerald-600"/></div>}
                           <div>
                             <div className="font-bold text-slate-900 text-sm">{item.cropName}</div>
                             <div className="text-[11px] text-slate-400 font-normal">{item.district} District</div>
@@ -374,13 +335,14 @@ export const MarketPricesPage: React.FC = () => {
                         Rs. {item.wholesalePrice} <span className="text-[11px] font-normal text-slate-500">/{item.unit}</span>
                       </td>
 
+                      <td className="py-3.5 px-4 font-bold text-slate-700 text-sm">Rs. {item.retailMarketPrice} <span className="text-[11px] font-normal text-slate-500">/{item.unit}</span></td>
                       <td className="py-3.5 px-4 font-extrabold text-emerald-700 text-sm">
                         Rs. {item.agriLinkDirectPrice} <span className="text-[11px] font-normal text-slate-500">/{item.unit}</span>
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className="font-extrabold text-emerald-800 bg-emerald-100/90 px-2.5 py-1 rounded-lg text-xs border border-emerald-300">
-                          {savingsPercent}% OFF
+                        <span className={`font-bold px-2.5 py-1 rounded-lg text-xs border whitespace-nowrap ${savingsPercent>0?"text-emerald-800 bg-emerald-50 border-emerald-200":savingsPercent<0?"text-amber-800 bg-amber-50 border-amber-200":"text-slate-600 bg-slate-50 border-slate-200"}`}>
+                          {savingsPercent>0? `${savingsPercent}% lower`:savingsPercent<0?`${Math.abs(savingsPercent)}% higher`:"Equal"}
                         </span>
                       </td>
 
@@ -413,7 +375,7 @@ export const MarketPricesPage: React.FC = () => {
                           leftIcon={<ShoppingBag className="w-3.5 h-3.5" />}
                           className="text-xs"
                         >
-                          Buy Direct
+                          Browse Listings
                         </Button>
                       </td>
                     </tr>

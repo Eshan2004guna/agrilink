@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { userService } from '../../services/userService';
-import { activityLogService } from '../../services/activityLogService';
-import { useAuth } from '../../context/AuthContext';
 import { User, UserStatus } from '../../types';
 import { SearchBar } from '../../components/marketplace/SearchBar';
 import { Select } from '../../components/common/Select';
 import { Button } from '../../components/common/Button';
 import { Pagination } from '../../components/common/Pagination';
+import { ErrorMessage } from '../../components/feedback/ErrorMessage';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { ConfirmationDialog } from '../../components/common/ConfirmationDialog';
@@ -16,7 +15,6 @@ import { Users } from 'lucide-react';
 
 export const UserManagementPage: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const { user: currentAdmin } = useAuth();
   const initialRoleParam = searchParams.get('role') || 'All Roles';
   const { showToast } = useNotifications();
 
@@ -25,6 +23,7 @@ export const UserManagementPage: React.FC = () => {
   const [selectedRole, setSelectedRole] = useState(initialRoleParam);
   const [selectedStatus, setSelectedStatus] = useState('All Statuses');
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Status toggle modal state
   const [targetUser, setTargetUser] = useState<User | null>(null);
@@ -36,11 +35,13 @@ export const UserManagementPage: React.FC = () => {
 
   const loadUsers = async () => {
     setIsLoading(true);
+    setError(null);
     try {
       const data = await userService.getAllUsers();
       setUsers(data);
     } catch (err) {
-      console.error(err);
+      setUsers([]);
+      setError(err instanceof Error ? err.message : "Unable to load users");
     } finally {
       setIsLoading(false);
     }
@@ -78,13 +79,7 @@ export const UserManagementPage: React.FC = () => {
     setIsUpdatingStatus(true);
     try {
       await userService.updateUserStatus(targetUser.id, nextStatus);
-      activityLogService.log({
-        actorName: currentAdmin ? `${currentAdmin.firstName} ${currentAdmin.lastName}` : 'Admin',
-        actorRole: 'ADMIN',
-        action: nextStatus === 'SUSPENDED' ? 'Suspended user' : 'Activated user',
-        details: `${targetUser.firstName} ${targetUser.lastName} (${targetUser.email})`,
-        category: 'USER',
-      });
+
       showToast(`User account status updated to ${nextStatus}`, 'success');
       setTargetUser(null);
       loadUsers();
@@ -127,6 +122,8 @@ export const UserManagementPage: React.FC = () => {
       {/* Users Table */}
       {isLoading ? (
         <LoadingSpinner fullPage={false} message="Loading platform users..." />
+      ) : error ? (
+        <ErrorMessage message={error} onRetry={loadUsers} />
       ) : filteredUsers.length === 0 ? (
         <EmptyState
           icon={<Users className="w-10 h-10" />}
@@ -171,7 +168,7 @@ export const UserManagementPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3.5 text-slate-600 font-medium">{u.district}</td>
-                    <td className="py-3.5 text-slate-400">{u.registeredAt}</td>
+                    <td className="py-3.5 text-slate-400">{new Date(u.registeredAt).toLocaleDateString()}</td>
                     <td className="py-3.5">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${

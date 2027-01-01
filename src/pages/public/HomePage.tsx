@@ -237,13 +237,13 @@ export const HomePage: React.FC = () => {
         <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 p-6 sm:p-8 rounded-3xl text-white flex flex-col md:flex-row items-center justify-between gap-6 border border-emerald-900/80 shadow-lg">
           <div className="space-y-2 text-center md:text-left">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-900/80 text-amber-300 text-xs font-bold uppercase border border-emerald-700">
-              <BarChart3 className="w-3.5 h-3.5 text-emerald-400" /> Reference Price Index (Demo)
+              <BarChart3 className="w-3.5 h-3.5 text-emerald-400" /> Admin-maintained Reference Prices
             </div>
             <h3 className="text-xl sm:text-2xl font-extrabold text-white">
               Sri Lanka Dedicated Economic Centre Rates
             </h3>
             <p className="text-sm text-slate-300 max-w-2xl">
-              Explore sample wholesale price comparisons for Dambulla, Keppetipola, Jaffna & Peliyagoda hubs alongside direct AgriLink farm rates.
+              Browse manually recorded reference comparisons for Sri Lankan economic centres. These rates are not verified live quotes or marketplace selling prices.
             </p>
           </div>
           <Link to="/market-prices">

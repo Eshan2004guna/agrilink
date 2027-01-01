@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { orderService } from '../../services/orderService';
-import { Order } from '../../types';
+import { orderService, nextOrderStatuses } from '../../services/orderService';
+import { Order, OrderStatus } from '../../types';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
 import { SearchBar } from '../../components/marketplace/SearchBar';
 import { Select } from '../../components/common/Select';
@@ -9,6 +9,7 @@ import { Pagination } from '../../components/common/Pagination';
 import { Modal } from '../../components/common/Modal';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { EmptyState } from '../../components/feedback/EmptyState';
+import { useNotifications } from '../../context/NotificationContext';
 import { ShoppingBag, Eye } from 'lucide-react';
 
 export const AdminOrderManagementPage: React.FC = () => {
@@ -16,9 +17,20 @@ export const AdminOrderManagementPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All Statuses');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError,setLoadError]=useState("");
 
   // Selected Order for detail modal view
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const {showToast,refreshNotifications}=useNotifications();
+  const [updating,setUpdating]=useState(false);
+  const changeStatus=async(status:OrderStatus)=>{
+    if(!selectedOrder||updating)return;
+    if(status==='CANCELLED'&&!window.confirm('Cancel this order and release reserved stock?'))return;
+    setUpdating(true);
+    try{const updated=await orderService.updateOrderStatus(selectedOrder.id,status,'ADMIN');setSelectedOrder(updated);setOrders(rows=>rows.map(o=>o.id===updated.id?updated:o));void refreshNotifications();showToast('Order updated','success');}
+    catch(err){showToast(err instanceof Error?err.message:'Unable to update order','error');}
+    finally{setUpdating(false);}
+  };
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -26,11 +38,13 @@ export const AdminOrderManagementPage: React.FC = () => {
 
   const loadOrders = async () => {
     setIsLoading(true);
+    setLoadError("");
     try {
       const data = await orderService.getOrders('ADMIN');
       setOrders(data);
     } catch (err) {
-      console.error(err);
+      setOrders([]);
+      setLoadError(err instanceof Error?err.message:"Unable to load orders");
     } finally {
       setIsLoading(false);
     }
@@ -86,6 +100,8 @@ export const AdminOrderManagementPage: React.FC = () => {
 
       {isLoading ? (
         <LoadingSpinner fullPage={false} message="Loading all platform orders..." />
+      ) : loadError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 space-y-3"><p className="text-sm text-red-700">{loadError}</p><Button variant="outline" onClick={loadOrders}>Retry</Button></div>
       ) : filteredOrders.length === 0 ? (
         <EmptyState
           icon={<ShoppingBag className="w-10 h-10" />}
@@ -163,6 +179,9 @@ export const AdminOrderManagementPage: React.FC = () => {
               <OrderStatusBadge status={selectedOrder.status} />
             </div>
 
+            {nextOrderStatuses(selectedOrder.status,'ADMIN').length>0 && <div className="flex flex-wrap gap-2">
+              {nextOrderStatuses(selectedOrder.status,'ADMIN').map(status=><Button key={status} variant={status==='CANCELLED'?'danger':'outline'} size="sm" isLoading={updating} onClick={()=>changeStatus(status)}>{status.replaceAll('_',' ')}</Button>)}
+            </div>}
             <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
               <div>
                 <h4 className="font-bold text-slate-900 mb-1">Buyer Details</h4>
@@ -189,7 +208,7 @@ export const AdminOrderManagementPage: React.FC = () => {
                     </div>
                     <div className="text-right">
                       <span className="font-bold text-slate-800">{item.quantity} {item.unit}</span>
-                      <span className="text-emerald-700 font-extrabold block">Rs. {(item.price * item.quantity).toLocaleString()}</span>
+                      <span className="text-emerald-700 font-extrabold block">Rs. {(item.lineTotal ?? item.price * item.quantity).toLocaleString()}</span>
                     </div>
                   </div>
                 ))}

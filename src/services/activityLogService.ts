@@ -1,45 +1,14 @@
-import { ActivityCategory, ActivityLogItem, UserRole } from '../types';
-import { getStoredData, setStoredData, STORAGE_KEYS } from '../utils/storage';
-
-const INITIAL_LOGS: ActivityLogItem[] = [
-  {
-    id: 'log-1',
-    actorName: 'System',
-    actorRole: 'SYSTEM',
-    action: 'Demo workspace initialized',
-    details: 'Seeded initial Sri Lankan farms, crops, products, orders, and reference market rates.',
-    category: 'SYSTEM',
-    createdAt: new Date().toISOString(),
-  },
-];
-
-const loadLogs = (): ActivityLogItem[] => {
-  const stored = getStoredData<ActivityLogItem[] | null>(STORAGE_KEYS.ACTIVITY_LOGS, null);
-  if (stored) return stored;
-  setStoredData(STORAGE_KEYS.ACTIVITY_LOGS, INITIAL_LOGS);
-  return [...INITIAL_LOGS];
-};
+import axios from 'axios';
+import type { ActivityLogItem } from '../types';
+import { apiClient } from './apiClient';
 
 export const activityLogService = {
   async getLogs(): Promise<ActivityLogItem[]> {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    return loadLogs();
-  },
-
-  log(entry: {
-    actorName: string;
-    actorRole: UserRole | 'SYSTEM';
-    action: string;
-    details: string;
-    category: ActivityCategory;
-  }): void {
-    const logs = loadLogs();
-    logs.unshift({
-      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      ...entry,
-      createdAt: new Date().toISOString(),
-    });
-    // Keep latest 100 entries
-    setStoredData(STORAGE_KEYS.ACTIVITY_LOGS, logs.slice(0, 100));
+    try {
+      return (await apiClient.get<{success: boolean; data: ActivityLogItem[]}>('/admin/activity-logs')).data.data;
+    } catch (error) {
+      if (axios.isAxiosError(error)) throw new Error(error.response?.data?.message || error.message || 'Audit API request failed', { cause: error });
+      throw error;
+    }
   },
 };

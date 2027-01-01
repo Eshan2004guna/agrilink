@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { passwordPolicyError } from '../../utils/passwordPolicy';
 import { authService } from '../../services/authService';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
@@ -8,7 +9,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { ArrowLeft, Lock } from 'lucide-react';
 
 export const ChangePasswordPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, forgetSession } = useAuth();
   const navigate = useNavigate();
   const { showToast } = useNotifications();
 
@@ -27,8 +28,9 @@ export const ChangePasswordPage: React.FC = () => {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters.');
+    const policyError = passwordPolicyError(newPassword);
+    if (policyError) {
+      setError(policyError);
       return;
     }
 
@@ -41,8 +43,9 @@ export const ChangePasswordPage: React.FC = () => {
     setError(null);
     try {
       await authService.changePassword(user.id, currentPassword, newPassword);
-      showToast('Password changed successfully!', 'success');
-      navigate('/profile');
+      forgetSession();
+      showToast('Password changed. Please sign in again.', 'success');
+      navigate('/login', { replace: true });
     } catch (err: any) {
       setError(err.message || 'Failed to change password');
     } finally {
@@ -75,6 +78,7 @@ export const ChangePasswordPage: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Current Password"
+            autoComplete="current-password"
             type="password"
             placeholder="••••••••"
             value={currentPassword}
@@ -85,17 +89,19 @@ export const ChangePasswordPage: React.FC = () => {
 
           <Input
             label="New Password"
+            autoComplete="new-password"
             type="password"
             placeholder="••••••••"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             leftIcon={<Lock className="w-4 h-4" />}
-            helperText="Minimum 6 characters"
+            helperText="At least 8 characters, including a letter and a number"
             required
           />
 
           <Input
             label="Confirm New Password"
+            autoComplete="new-password"
             type="password"
             placeholder="••••••••"
             value={confirmPassword}

@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { UserRole } from '../../types';
+import { passwordPolicyError } from '../../utils/passwordPolicy';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { Sprout, Tractor, ShoppingCart, User, Mail, Phone, Lock, ArrowRight } from 'lucide-react';
@@ -30,7 +31,7 @@ export const RegisterPage: React.FC = () => {
 
   const calculatePasswordStrength = (pass: string) => {
     if (!pass) return { label: 'None', width: '0%', color: 'bg-slate-200' };
-    if (pass.length < 6) return { label: 'Weak', width: '33%', color: 'bg-red-500' };
+    if (passwordPolicyError(pass)) return { label: 'Weak', width: '33%', color: 'bg-red-500' };
     if (pass.length < 10) return { label: 'Medium', width: '66%', color: 'bg-amber-500' };
     return { label: 'Strong', width: '100%', color: 'bg-emerald-600' };
   };
@@ -56,7 +57,8 @@ export const RegisterPage: React.FC = () => {
     if (!formData.lastName) newErrors.lastName = 'Last name is required';
     if (!formData.email) newErrors.email = 'Email address is required';
     if (!formData.phone) newErrors.phone = 'Phone number is required';
-    if (!formData.password) newErrors.password = 'Password is required';
+    const passwordError = passwordPolicyError(formData.password);
+    if(passwordError) newErrors.password=passwordError;
     if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
     }
@@ -77,16 +79,8 @@ export const RegisterPage: React.FC = () => {
         password: formData.password,
       });
 
-      const targetPath = location.state?.from?.pathname || location.state?.from;
-      showToast(`Account created successfully as ${selectedRole}!`, 'success');
-      
-      if (targetPath && targetPath !== '/register' && targetPath !== '/login') {
-        navigate(targetPath);
-      } else if (selectedRole === 'FARMER') {
-        navigate('/farmer/dashboard');
-      } else {
-        navigate('/marketplace');
-      }
+      showToast('Account created. Sign in with your new credentials.', 'success');
+      navigate('/login', { replace: true, state: { from: location.state?.from, registeredEmail: formData.email.trim() } });
     } catch (err: any) {
       setErrors({ form: err.message || 'Registration failed' });
     } finally {
@@ -238,6 +232,7 @@ export const RegisterPage: React.FC = () => {
               <Input
                 label="Password"
                 type="password"
+                autoComplete="new-password"
                 placeholder="••••••••"
                 value={formData.password}
                 onChange={(e) => handleChange('password', e.target.value)}
@@ -265,6 +260,7 @@ export const RegisterPage: React.FC = () => {
             <Input
               label="Confirm Password"
               type="password"
+                autoComplete="new-password"
               placeholder="••••••••"
               value={formData.confirmPassword}
               onChange={(e) => handleChange('confirmPassword', e.target.value)}

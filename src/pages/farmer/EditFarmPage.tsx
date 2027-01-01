@@ -17,6 +17,7 @@ export const EditFarmPage: React.FC = () => {
   const { showToast } = useNotifications();
 
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -37,6 +38,7 @@ export const EditFarmPage: React.FC = () => {
     const loadFarm = async () => {
       if (!id) return;
       setIsLoading(true);
+      setLoadError('');
       try {
         const farm = await farmService.getFarmById(id);
         if (!farm || (user && farm.farmerId !== user.id)) {
@@ -55,7 +57,7 @@ export const EditFarmPage: React.FC = () => {
           });
         }
       } catch (err) {
-        console.error(err);
+        setLoadError(err instanceof Error ? err.message : 'Unable to load farm');
       } finally {
         setIsLoading(false);
       }
@@ -65,6 +67,16 @@ export const EditFarmPage: React.FC = () => {
 
   if (isLoading) {
     return <LoadingSpinner fullPage message="Loading farm data..." />;
+  }
+
+  if (loadError) {
+    return (
+      <div role="alert" className="max-w-xl mx-auto py-12 text-center space-y-4">
+        <h2 className="text-xl font-bold text-slate-900">Unable to load farm</h2>
+        <p className="text-sm text-red-700">{loadError}</p>
+        <Button variant="outline" onClick={() => navigate('/farmer/farms')}>Back to My Farms</Button>
+      </div>
+    );
   }
 
   if (notFound) {

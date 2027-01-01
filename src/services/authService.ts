@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { User, UserRole } from '../types';
-import { apiClient } from './apiClient';
+import { apiClient, markSessionChanged } from './apiClient';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -43,6 +43,7 @@ export const authService = {
         email: email.trim(),
         password,
       });
+      markSessionChanged();
       return response.data.data;
     } catch (error) {
       throw getErrorMessage(error);
@@ -90,6 +91,7 @@ export const authService = {
   async logout(): Promise<void> {
     try {
       await apiClient.post<ApiResponse<void>>('/auth/logout');
+      markSessionChanged();
     } catch (error) {
       throw getErrorMessage(error);
     }
@@ -120,6 +122,7 @@ export const authService = {
         currentPassword: currentPass,
         newPassword: newPass,
       });
+      markSessionChanged();
     } catch (error) {
       throw getErrorMessage(error);
     }

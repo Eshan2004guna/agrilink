@@ -28,6 +28,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [toasts, setToasts] = useState<ToastAlert[]>([]);
   const toastCounterRef = useRef(0);
+  const activeUserRef=useRef(user?.id);
+  activeUserRef.current=user?.id;
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -40,7 +42,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
     try {
       const data = await notificationService.getNotifications(user.id);
-      setNotifications(data);
+      if(activeUserRef.current===user.id)setNotifications(data);
     } catch (err) {
       console.error('Failed to load notifications:', err);
     }
@@ -48,6 +50,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => {
     let active = true;
+    setNotifications([]);
     const load = async () => {
       if (!user) {
         if (active) setNotifications([]);
@@ -55,14 +58,18 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       }
       try {
         const data = await notificationService.getNotifications(user.id);
-        if (active) setNotifications(data);
+        if (active && activeUserRef.current===user.id) setNotifications(data);
       } catch (err) {
         console.error('Failed to load notifications:', err);
       }
     };
     load();
+    const interval= user ? window.setInterval(load,30000) : undefined;
+    if(user)window.addEventListener('focus',load);
     return () => {
       active = false;
+      if(interval!==undefined)window.clearInterval(interval);
+      window.removeEventListener('focus',load);
     };
   }, [user]);
 

@@ -19,11 +19,13 @@ export const AddProductPage: React.FC = () => {
   const [farms, setFarms] = useState<Farm[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    category: 'Vegetables',
+    category: '',
     price: 250,
     availableQuantity: 100,
     unit: 'kg',
@@ -43,6 +45,8 @@ export const AddProductPage: React.FC = () => {
   useEffect(() => {
     const loadFarms = async () => {
       if (!user) return;
+      setIsLoading(true);
+      setLoadError('');
       try {
         const [data, cats] = await Promise.all([
           farmService.getFarms(user.id),
@@ -57,8 +61,9 @@ export const AddProductPage: React.FC = () => {
           setFormData((prev) => ({ ...prev, category: cats[0].name }));
         }
       } catch (err) {
-        console.error(err);
-      }
+        setCategoryOptions([]);
+        setLoadError(err instanceof Error ? err.message : 'Unable to load farms and categories');
+      } finally { setIsLoading(false); }
     };
     loadFarms();
   }, [user]);
@@ -68,10 +73,11 @@ export const AddProductPage: React.FC = () => {
     if (!user) return;
 
     const newErrors: Record<string, string> = {};
-    if (!formData.name) newErrors.name = 'Product name is required';
+    if (!categoryOptions.includes(formData.category)) newErrors.category = 'Select an existing category';
+    if (!formData.name.trim()) newErrors.name = 'Product name is required';
     if (!formData.farmId) newErrors.farmId = 'Please select a farm';
     if (formData.price <= 0) newErrors.price = 'Price must be greater than 0';
-    if (formData.availableQuantity <= 0) newErrors.availableQuantity = 'Quantity must be greater than 0';
+    if (formData.availableQuantity < 0) newErrors.availableQuantity = 'Quantity cannot be negative';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -118,6 +124,9 @@ export const AddProductPage: React.FC = () => {
           <p className="text-xs text-slate-500">Add price per unit in LKR, stock quantity, and images.</p>
         </div>
 
+        {isLoading ? <p className="text-sm text-slate-500">Loading farms and categories...</p> :
+          loadError ? <p role="alert" className="text-sm text-red-700">{loadError}</p> :
+          !categoryOptions.length ? <p role="alert" className="text-sm text-red-700">No catalog categories available.</p> : null}
         <form onSubmit={handleSubmit} className="space-y-5">
           {farms.length === 0 && (
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
@@ -149,7 +158,9 @@ export const AddProductPage: React.FC = () => {
               label="Category"
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              options={categoryOptions.length ? categoryOptions : ['Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
+              options={[{ value: '', label: 'Select category' }, ...categoryOptions]}
+              error={errors.category}
+              required
             />
           </div>
 
@@ -157,6 +168,8 @@ export const AddProductPage: React.FC = () => {
             <Input
               label="Price (Rs. LKR)"
               type="number"
+              min="0.01"
+              step="0.01"
               value={formData.price}
               onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
               error={errors.price}
@@ -165,6 +178,8 @@ export const AddProductPage: React.FC = () => {
             <Input
               label="Available Stock"
               type="number"
+              step="0.001"
+              min="0"
               value={formData.availableQuantity}
               onChange={(e) => setFormData({ ...formData, availableQuantity: Number(e.target.value) })}
               error={errors.availableQuantity}
@@ -220,7 +235,7 @@ export const AddProductPage: React.FC = () => {
             <Button variant="ghost" type="button" onClick={() => navigate('/farmer/products')}>
               Cancel
             </Button>
-            <Button variant="primary" type="submit" isLoading={isSaving} className="bg-emerald-700 hover:bg-emerald-800">
+            <Button variant="primary" type="submit" isLoading={isSaving} disabled={isLoading || Boolean(loadError) || categoryOptions.length === 0 || farms.length === 0} className="bg-emerald-700 hover:bg-emerald-800">
               Save Product
             </Button>
           </div>

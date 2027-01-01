@@ -142,6 +142,7 @@ class AuthenticationIntegrationTest {
     void changesPasswordAndUpdatesProfile() throws Exception {
         register("buyer@agrilink.lk");
         MockHttpSession session = login("buyer@agrilink.lk", "password123");
+        MockHttpSession otherSession = login("buyer@agrilink.lk", "password123");
 
         mockMvc.perform(post("/api/auth/change-password")
                         .with(csrf())
@@ -154,6 +155,10 @@ class AuthenticationIntegrationTest {
                                 }
                                 """))
                 .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/auth/me").session(otherSession)).andExpect(status().isUnauthorized());
+        session = login("buyer@agrilink.lk", "newpassword123");
 
         mockMvc.perform(patch("/api/users/me")
                         .with(csrf())

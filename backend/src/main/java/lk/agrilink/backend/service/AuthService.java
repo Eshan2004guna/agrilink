@@ -15,6 +15,9 @@ import lk.agrilink.backend.exception.ForbiddenException;
 import lk.agrilink.backend.exception.UnauthorizedException;
 import lk.agrilink.backend.mapper.UserMapper;
 import lk.agrilink.backend.repository.UserRepository;
+import lk.agrilink.backend.security.UserPrincipal;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -75,7 +78,7 @@ public class AuthService {
         User user = new User();
         user.setFirstName(request.firstName().trim());
         user.setLastName(request.lastName().trim());
-        user.setEmail(request.email().trim().toLowerCase());
+        user.setEmail(request.email().trim().toLowerCase(Locale.ROOT));
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setPhone(request.phone().trim());
         user.setDistrict("Colombo");
@@ -96,6 +99,8 @@ public class AuthService {
             HttpServletRequest servletRequest,
             HttpServletResponse servletResponse
     ) {
+        if(request.password().getBytes(StandardCharsets.UTF_8).length > 72)
+            throw new UnauthorizedException("Invalid email or password");
         userRepository.findByEmailIgnoreCase(request.email().trim())
                 .filter(user -> user.getStatus() == UserStatus.SUSPENDED)
                 .ifPresent(user -> {
@@ -106,7 +111,7 @@ public class AuthService {
         try {
             authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(
-                            request.email().trim().toLowerCase(),
+                            request.email().trim().toLowerCase(Locale.ROOT),
                             request.password()
                     )
             );
@@ -118,16 +123,22 @@ public class AuthService {
             throw new UnauthorizedException("Invalid email or password");
         }
 
+        UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
+        // The session needs account identity and authorities, never a password hash.
+        UserPrincipal sessionPrincipal = new UserPrincipal(principal.id(),principal.email(),null,principal.role(),principal.status(),principal.sessionRevision());
+        UserResponse account = findActiveUser(principal.email());
+        Authentication sessionAuthentication = UsernamePasswordAuthenticationToken.authenticated(
+            sessionPrincipal,null,sessionPrincipal.getAuthorities());
         SecurityContextHolderStrategy strategy = SecurityContextHolder.getContextHolderStrategy();
         SecurityContext context = strategy.createEmptyContext();
-        context.setAuthentication(authentication);
+        context.setAuthentication(sessionAuthentication);
         strategy.setContext(context);
 
         servletRequest.getSession(true);
         servletRequest.changeSessionId();
         securityContextRepository.saveContext(context, servletRequest, servletResponse);
 
-        return findActiveUser(authentication.getName());
+        return account;
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +152,8 @@ public class AuthService {
             ChangePasswordRequest request
     ) {
         User user = findActiveEntity(authentication.getName());
+        if(request.currentPassword().getBytes(StandardCharsets.UTF_8).length > 72)
+            throw new BadRequestException("Current password is incorrect");
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new BadRequestException("Current password is incorrect");
         }
@@ -148,6 +161,7 @@ public class AuthService {
             throw new BadRequestException("New password must be different from the current password");
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setSessionRevision(user.getSessionRevision()+1);
         userRepository.save(user);
     }
 

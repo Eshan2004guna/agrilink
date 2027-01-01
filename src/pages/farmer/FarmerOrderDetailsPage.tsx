@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { orderService } from '../../services/orderService';
+import { orderService, nextOrderStatuses } from '../../services/orderService';
 import { Order, OrderStatus } from '../../types';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
 import { Button } from '../../components/common/Button';
@@ -14,7 +14,7 @@ export const FarmerOrderDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { showToast } = useNotifications();
+  const { showToast, refreshNotifications } = useNotifications();
 
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -25,7 +25,7 @@ export const FarmerOrderDetailsPage: React.FC = () => {
     if (!id) return;
     setIsLoading(true);
     try {
-      const data = await orderService.getOrderById(id);
+      const data = await orderService.getOrderById(id,"FARMER");
       if (data && user && data.farmerIds.includes(user.id)) {
         setOrder(data);
         setStatusSelect(data.status);
@@ -33,7 +33,8 @@ export const FarmerOrderDetailsPage: React.FC = () => {
         setOrder(null);
       }
     } catch (err) {
-      console.error(err);
+      setOrder(null);
+      showToast(err instanceof Error ? err.message : "Unable to load order", "error");
     } finally {
       setIsLoading(false);
     }
@@ -65,9 +66,10 @@ export const FarmerOrderDetailsPage: React.FC = () => {
     }
     setIsUpdating(true);
     try {
-      const updated = await orderService.updateOrderStatus(order.id, newStatus);
+      const updated = await orderService.updateOrderStatus(order.id, newStatus,"FARMER");
       setOrder(updated);
       setStatusSelect(updated.status);
+      void refreshNotifications();
       showToast(`Order status updated to ${newStatus}`, 'success');
     } catch (err: any) {
       showToast(err.message || 'Failed to update order status', 'error');
@@ -135,7 +137,7 @@ export const FarmerOrderDetailsPage: React.FC = () => {
                 <Select
                   value={statusSelect}
                   onChange={(e) => setStatusSelect(e.target.value as OrderStatus)}
-                  options={['PENDING', 'CONFIRMED', 'PROCESSING', 'READY_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']}
+                  options={[order.status,...nextOrderStatuses(order.status,'FARMER')]}
                   className="py-1.5 text-xs"
                 />
                 <Button
@@ -205,7 +207,7 @@ export const FarmerOrderDetailsPage: React.FC = () => {
                     <td className="p-3 font-semibold text-slate-700">Rs. {item.price.toLocaleString()} / {item.unit}</td>
                     <td className="p-3 font-bold text-slate-900">{item.quantity} {item.unit}</td>
                     <td className="p-3 text-right font-extrabold text-emerald-700">
-                      Rs. {(item.price * item.quantity).toLocaleString()}
+                      Rs. {(item.lineTotal ?? item.price * item.quantity).toLocaleString()}
                     </td>
                   </tr>
                 ))}

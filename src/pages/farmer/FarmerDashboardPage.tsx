@@ -37,7 +37,7 @@ export const FarmerDashboardPage: React.FC = () => {
         const [farmData, cropData, prodData, orderData] = await Promise.all([
           farmService.getFarms(user.id),
           cropService.getCrops(user.id),
-          productService.getProducts({ farmerId: user.id }),
+          productService.getFarmerProducts(user.id),
           orderService.getOrders('FARMER', user.id),
         ]);
         setFarms(farmData);
@@ -170,9 +170,9 @@ export const FarmerDashboardPage: React.FC = () => {
           <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-800/80 px-2.5 py-0.5 rounded-full border border-emerald-700">
             <BarChart3 className="w-3.5 h-3.5" /> Financial Intelligence
           </div>
-          <h3 className="text-xl font-extrabold text-white">Crop Profitability & Yield Efficiency</h3>
+          <h3 className="text-xl font-extrabold text-white">Farm Sales & Cultivation Costs</h3>
           <p className="text-xs text-slate-300 max-w-xl">
-            Track cultivation costs vs harvest revenue, monitor profit margins, and calculate yield per acre benchmarks across all your crop fields.
+            Review delivered marketplace order value, pending orders, product sales and your recorded crop expenses.
           </p>
         </div>
         <Link to="/farmer/analytics">

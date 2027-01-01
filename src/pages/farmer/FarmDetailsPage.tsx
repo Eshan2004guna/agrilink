@@ -20,6 +20,7 @@ export const FarmDetailsPage: React.FC = () => {
   const [farm, setFarm] = useState<Farm | null>(null);
   const [crops, setCrops] = useState<Crop[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
@@ -27,6 +28,7 @@ export const FarmDetailsPage: React.FC = () => {
     const loadDetails = async () => {
       if (!id) return;
       setIsLoading(true);
+      setLoadError('');
       try {
         const farmData = await farmService.getFarmById(id);
         if (farmData && user && farmData.farmerId === user.id) {
@@ -37,7 +39,7 @@ export const FarmDetailsPage: React.FC = () => {
           setFarm(null);
         }
       } catch (err) {
-        console.error(err);
+        setLoadError(err instanceof Error ? err.message : 'Unable to load farm');
       } finally {
         setIsLoading(false);
       }
@@ -47,6 +49,16 @@ export const FarmDetailsPage: React.FC = () => {
 
   if (isLoading) {
     return <LoadingSpinner fullPage message="Loading farm specifications..." />;
+  }
+
+  if (loadError) {
+    return (
+      <div role="alert" className="max-w-xl mx-auto py-12 text-center space-y-4">
+        <h2 className="text-xl font-bold text-slate-900">Unable to load farm</h2>
+        <p className="text-sm text-red-700">{loadError}</p>
+        <Button variant="outline" onClick={() => navigate('/farmer/farms')}>Back to My Farms</Button>
+      </div>
+    );
   }
 
   if (!farm) {
@@ -202,7 +214,7 @@ export const FarmDetailsPage: React.FC = () => {
         onClose={() => setShowDeleteModal(false)}
         onConfirm={handleDeleteFarm}
         title="Delete Farm"
-        message={`Are you sure you want to delete "${farm.name}"? This action cannot be undone.`}
+        message={`Are you sure you want to delete "${farm.name}"? All associated crop records will also be deleted. Delete linked product listings first. This action cannot be undone.`}
         isLoading={isDeleting}
       />
     </div>
