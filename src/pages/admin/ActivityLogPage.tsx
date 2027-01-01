@@ -3,6 +3,7 @@ import { activityLogService } from '../../services/activityLogService';
 import { ActivityLogItem } from '../../types';
 import { SearchBar } from '../../components/marketplace/SearchBar';
 import { Select } from '../../components/common/Select';
+import { ErrorMessage } from '../../components/feedback/ErrorMessage';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { EmptyState } from '../../components/feedback/EmptyState';
 import { Activity } from 'lucide-react';
@@ -12,18 +13,21 @@ export const ActivityLogPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('ALL');
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const load = async () => {
+  const load = async () => {
       setIsLoading(true);
+      setError(null);
       try {
         setLogs(await activityLogService.getLogs());
+      } catch (err) {
+        setLogs([]);
+        setError(err instanceof Error ? err.message : "Unable to load audit history");
       } finally {
         setIsLoading(false);
       }
     };
-    load();
-  }, []);
+  useEffect(() => { void load(); }, []);
 
   const filtered = logs.filter((log) => {
     const q = search.trim().toLowerCase();
@@ -31,7 +35,7 @@ export const ActivityLogPage: React.FC = () => {
       !q ||
       log.action.toLowerCase().includes(q) ||
       log.details.toLowerCase().includes(q) ||
-      log.actorName.toLowerCase().includes(q);
+      log.actorName.toLowerCase().includes(q) || log.targetId.toLowerCase().includes(q);
     const matchesCat = category === 'ALL' || log.category === category;
     return matchesSearch && matchesCat;
   });
@@ -44,7 +48,7 @@ export const ActivityLogPage: React.FC = () => {
           <span>Platform Activity Log</span>
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Local audit trail of administrative moderation, category updates, and market rate changes.
+          Latest 500 server-recorded administrative events. Older events remain in the database.
         </p>
       </div>
 
@@ -63,6 +67,8 @@ export const ActivityLogPage: React.FC = () => {
 
       {isLoading ? (
         <LoadingSpinner fullPage={false} message="Loading activity log..." />
+      ) : error ? (
+        <ErrorMessage message={error} onRetry={load} />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Activity className="w-10 h-10" />}
@@ -92,7 +98,7 @@ export const ActivityLogPage: React.FC = () => {
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">{log.category}</span>
                   </td>
                   <td className="py-3 pr-4 font-semibold text-slate-900">{log.action}</td>
-                  <td className="py-3 text-slate-600">{log.details}</td>
+                  <td className="py-3 text-slate-600">{log.details}<div className="text-[10px] text-slate-400 break-all">Target: {log.targetId}</div></td>
                 </tr>
               ))}
             </tbody>

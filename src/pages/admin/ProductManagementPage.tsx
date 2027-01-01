@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { productService } from '../../services/productService';
 import { categoryService } from '../../services/categoryService';
-import { activityLogService } from '../../services/activityLogService';
-import { useAuth } from '../../context/AuthContext';
 import { Product } from '../../types';
 import { SearchBar } from '../../components/marketplace/SearchBar';
 import { Select } from '../../components/common/Select';
@@ -15,7 +13,6 @@ import { Package, Trash2, Eye, Star, Archive } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const ProductManagementPage: React.FC = () => {
-  const { user } = useAuth();
   const { showToast } = useNotifications();
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -23,6 +20,7 @@ export const ProductManagementPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   // Delete modal
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -34,15 +32,17 @@ export const ProductManagementPage: React.FC = () => {
 
   const loadProducts = async () => {
     setIsLoading(true);
+    setLoadError("");
     try {
       const [data, cats] = await Promise.all([
-        productService.getProducts(),
+        productService.getAdminProducts(),
         categoryService.getCategories(),
       ]);
       setProducts(data);
       setCategoryOptions(['All', ...cats.map((c) => c.name)]);
     } catch (err) {
-      console.error(err);
+      setProducts([]);
+      setLoadError(err instanceof Error ? err.message : "Unable to load products");
     } finally {
       setIsLoading(false);
     }
@@ -70,28 +70,16 @@ export const ProductManagementPage: React.FC = () => {
 
   const handleToggleFeatured = async (prod: Product) => {
     const nextFeatured = !prod.isFeatured;
-    await productService.updateProduct(prod.id, { isFeatured: nextFeatured });
-    activityLogService.log({
-      actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
-      actorRole: 'ADMIN',
-      action: nextFeatured ? 'Featured product' : 'Unfeatured product',
-      details: prod.name,
-      category: 'PRODUCT',
-    });
+    try { await productService.moderateProduct(prod.id, { isFeatured: nextFeatured }); } catch (err) { showToast(err instanceof Error ? err.message : "Unable to feature listing", "error"); return; }
+
     showToast(nextFeatured ? 'Product marked as Featured.' : 'Removed from Featured.', 'success');
     loadProducts();
   };
 
   const handleToggleArchive = async (prod: Product) => {
     const nextStatus = prod.status === 'ARCHIVED' ? (prod.availableQuantity > 0 ? 'AVAILABLE' : 'OUT_OF_STOCK') : 'ARCHIVED';
-    await productService.updateProduct(prod.id, { status: nextStatus });
-    activityLogService.log({
-      actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
-      actorRole: 'ADMIN',
-      action: nextStatus === 'ARCHIVED' ? 'Archived product' : 'Restored product',
-      details: prod.name,
-      category: 'PRODUCT',
-    });
+    try { await productService.moderateProduct(prod.id, { status: nextStatus }); } catch (err) { showToast(err instanceof Error ? err.message : "Unable to moderate listing", "error"); return; }
+
     showToast(nextStatus === 'ARCHIVED' ? 'Product archived from marketplace.' : 'Product restored.', 'info');
     loadProducts();
   };
@@ -100,15 +88,9 @@ export const ProductManagementPage: React.FC = () => {
     if (!deleteTargetId) return;
     setIsDeleting(true);
     try {
-      const target = products.find((p) => p.id === deleteTargetId);
-      await productService.deleteProduct(deleteTargetId);
-      activityLogService.log({
-        actorName: user ? `${user.firstName} ${user.lastName}` : 'Admin',
-        actorRole: 'ADMIN',
-        action: 'Deleted product',
-        details: target?.name || deleteTargetId,
-        category: 'PRODUCT',
-      });
+
+      await productService.deleteAdminProduct(deleteTargetId);
+
       showToast('Product listing removed by admin', 'info');
       setDeleteTargetId(null);
       loadProducts();
@@ -141,6 +123,8 @@ export const ProductManagementPage: React.FC = () => {
 
       {isLoading ? (
         <LoadingSpinner fullPage={false} message="Loading all platform products..." />
+      ) : loadError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 space-y-3"><p className="text-sm text-red-700">{loadError}</p><button className="text-sm underline" onClick={loadProducts}>Retry</button></div>
       ) : filteredProducts.length === 0 ? (
         <EmptyState
           icon={<Package className="w-10 h-10" />}

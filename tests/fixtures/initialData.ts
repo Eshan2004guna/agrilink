@@ -1,4 +1,4 @@
-import { User, Farm, Crop, Product, Category, Order, Notification } from '../types';
+import { User, Farm, Crop, Product, Category, Order, Notification } from '../../src/types';
 
 export const INITIAL_USERS: User[] = [
   {

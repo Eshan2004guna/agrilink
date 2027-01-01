@@ -1,84 +1,51 @@
-import { Crop, CropStatus } from '../types';
-import { getStoredData, setStoredData, STORAGE_KEYS } from '../utils/storage';
+import axios from 'axios';
+import type { Crop } from '../types';
+import { apiClient } from './apiClient';
+
+interface ApiResponse<T> { success: boolean; message: string; data: T }
+type CropFields = Pick<Crop, 'farmId' | 'cropName' | 'category' | 'plantingDate' | 'expectedHarvestDate' | 'quantity' | 'unit' | 'status' | 'notes'>;
+type CreateCrop = CropFields & { farmerId?: string; farmName?: string };
+const endpoint = '/farmer/crops';
+
+function payload(data: Partial<CropFields>): Partial<CropFields> {
+  const { farmId, cropName, category, plantingDate, expectedHarvestDate, quantity, unit, status, notes } = data;
+  return { farmId, cropName, category, plantingDate, expectedHarvestDate, quantity, unit, status, notes };
+}
+async function request<T>(call: () => Promise<{ data: ApiResponse<T> }>): Promise<T> {
+  try {
+    return (await call()).data.data;
+  } catch (error) {
+    if (axios.isAxiosError<{ message?: string; fieldErrors?: Record<string, string> }>(error)) {
+      const body = error.response?.data;
+      throw new Error((body?.fieldErrors && Object.values(body.fieldErrors)[0]) ||
+        body?.message || error.message || 'Crop API request failed', { cause: error });
+    }
+    throw error;
+  }
+}
 
 export const cropService = {
   async getCrops(farmerId?: string, farmId?: string): Promise<Crop[]> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    let crops = getStoredData<Crop[]>(STORAGE_KEYS.CROPS, []);
-    if (farmerId) {
-      crops = crops.filter((c) => c.farmerId === farmerId);
-    }
-    if (farmId) {
-      crops = crops.filter((c) => c.farmId === farmId);
-    }
+    const crops = await request(() => apiClient.get<ApiResponse<Crop[]>>(endpoint, { params: farmId ? { farmId } : undefined }));
+    // The authenticated server determines scope, not caller-provided farmerId.
+    if (farmerId && crops.some(c => c.farmerId !== farmerId)) throw new Error('Crop account mismatch');
     return crops;
   },
-
   async getCropById(id: string): Promise<Crop | null> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const crops = getStoredData<Crop[]>(STORAGE_KEYS.CROPS, []);
-    return crops.find((c) => c.id === id) || null;
-  },
-
-  async createCrop(data: {
-    cropName: string;
-    farmId: string;
-    farmName: string;
-    farmerId: string;
-    category: string;
-    plantingDate: string;
-    expectedHarvestDate: string;
-    quantity: number;
-    unit: string;
-    status: CropStatus;
-    notes?: string;
-  }): Promise<Crop> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const crops = getStoredData<Crop[]>(STORAGE_KEYS.CROPS, []);
-    const newCrop: Crop = {
-      id: `crop-${Date.now()}`,
-      ...data,
-    };
-    crops.unshift(newCrop);
-    setStoredData(STORAGE_KEYS.CROPS, crops);
-
-    // Update farm's crop count
-    const farms = getStoredData<any[]>(STORAGE_KEYS.FARMS, []);
-    const farmIdx = farms.findIndex((f) => f.id === data.farmId);
-    if (farmIdx !== -1) {
-      farms[farmIdx].cropCount = (farms[farmIdx].cropCount || 0) + 1;
-      setStoredData(STORAGE_KEYS.FARMS, farms);
+    try {
+      return await request(() => apiClient.get<ApiResponse<Crop>>(`${endpoint}/${encodeURIComponent(id)}`));
+    } catch (error) {
+      if (error instanceof Error && axios.isAxiosError(error.cause) && error.cause.response?.status === 404) return null;
+      throw error;
     }
-
-    return newCrop;
   },
-
+  async createCrop(data: CreateCrop): Promise<Crop> {
+    return request(() => apiClient.post<ApiResponse<Crop>>(endpoint, payload(data)));
+  },
   async updateCrop(id: string, updates: Partial<Crop>): Promise<Crop> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const crops = getStoredData<Crop[]>(STORAGE_KEYS.CROPS, []);
-    const idx = crops.findIndex((c) => c.id === id);
-    if (idx === -1) throw new Error('Crop not found');
-
-    const updated = { ...crops[idx], ...updates };
-    crops[idx] = updated;
-    setStoredData(STORAGE_KEYS.CROPS, crops);
-    return updated;
+    return request(() => apiClient.patch<ApiResponse<Crop>>(`${endpoint}/${encodeURIComponent(id)}`, payload(updates)));
   },
-
   async deleteCrop(id: string): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    let crops = getStoredData<Crop[]>(STORAGE_KEYS.CROPS, []);
-    const cropToDelete = crops.find((c) => c.id === id);
-    crops = crops.filter((c) => c.id !== id);
-    setStoredData(STORAGE_KEYS.CROPS, crops);
-
-    if (cropToDelete) {
-      const farms = getStoredData<any[]>(STORAGE_KEYS.FARMS, []);
-      const farmIdx = farms.findIndex((f) => f.id === cropToDelete.farmId);
-      if (farmIdx !== -1 && farms[farmIdx].cropCount > 0) {
-        farms[farmIdx].cropCount -= 1;
-        setStoredData(STORAGE_KEYS.FARMS, farms);
-      }
-    }
+    await request(() => apiClient.delete<ApiResponse<null>>(`${endpoint}/${encodeURIComponent(id)}`));
   }
 };

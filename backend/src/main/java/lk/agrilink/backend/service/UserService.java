@@ -4,7 +4,7 @@ import lk.agrilink.backend.dto.UpdateProfileRequest;
 import lk.agrilink.backend.dto.UserResponse;
 import lk.agrilink.backend.entity.User;
 import lk.agrilink.backend.entity.UserStatus;
-import lk.agrilink.backend.exception.ConflictException;
+import lk.agrilink.backend.exception.BadRequestException;
 import lk.agrilink.backend.exception.ForbiddenException;
 import lk.agrilink.backend.mapper.UserMapper;
 import lk.agrilink.backend.repository.UserRepository;
@@ -43,12 +43,9 @@ public class UserService {
             user.setLastName(request.lastName().trim());
         }
         if (request.email() != null) {
-            String normalizedEmail = request.email().trim().toLowerCase();
-            if (!normalizedEmail.equalsIgnoreCase(user.getEmail())
-                    && userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-                throw new ConflictException("An account with this email already exists");
+            if (!request.email().trim().equalsIgnoreCase(user.getEmail())) {
+                throw new BadRequestException("Changing the login email requires a verified account recovery flow");
             }
-            user.setEmail(normalizedEmail);
         }
         if (request.phone() != null) {
             user.setPhone(request.phone().trim());

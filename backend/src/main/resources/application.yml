@@ -32,9 +32,11 @@ spring:
     validate-on-migrate: true
 
 server:
+  forward-headers-strategy: none
   port: ${SERVER_PORT:8080}
   servlet:
     session:
+      timeout: ${SESSION_TIMEOUT:30m}
       cookie:
         name: AGRILINK_SESSION
         http-only: true
@@ -72,3 +74,10 @@ app:
     allowed-headers: Authorization,Content-Type,Accept,Origin,X-Requested-With,X-XSRF-TOKEN
     allow-credentials: true
     max-age: 3600
+  security:
+    auth:
+      window-seconds: ${AUTH_WINDOW_SECONDS:60}
+      max-keys: ${AUTH_MAX_KEYS:10000}
+      login-limit: ${AUTH_LOGIN_LIMIT:30}
+      registration-limit: ${AUTH_REGISTRATION_LIMIT:10}
+      password-limit: ${AUTH_PASSWORD_LIMIT:10}

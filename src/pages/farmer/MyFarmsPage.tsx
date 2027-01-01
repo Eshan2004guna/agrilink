@@ -21,6 +21,7 @@ export const MyFarmsPage: React.FC = () => {
   const [farms, setFarms] = useState<Farm[]>([]);
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // Delete modal state
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -33,11 +34,13 @@ export const MyFarmsPage: React.FC = () => {
   const loadFarms = async () => {
     if (!user) return;
     setIsLoading(true);
+    setLoadError('');
     try {
       const data = await farmService.getFarms(user.id);
       setFarms(data);
     } catch (err) {
-      console.error(err);
+      setFarms([]);
+      setLoadError(err instanceof Error ? err.message : 'Unable to load farms');
     } finally {
       setIsLoading(false);
     }
@@ -102,6 +105,11 @@ export const MyFarmsPage: React.FC = () => {
       {/* Content */}
       {isLoading ? (
         <LoadingSpinner fullPage={false} message="Loading your farms..." />
+      ) : loadError ? (
+        <div role="alert" className="bg-white border border-red-200 rounded-xl p-6 space-y-3">
+          <p className="text-sm text-red-700">{loadError}</p>
+          <Button variant="outline" onClick={loadFarms}>Retry</Button>
+        </div>
       ) : filteredFarms.length === 0 ? (
         <EmptyState
           icon={<Tractor className="w-10 h-10" />}
@@ -138,7 +146,7 @@ export const MyFarmsPage: React.FC = () => {
         onClose={() => setDeleteTargetId(null)}
         onConfirm={handleDeleteConfirm}
         title="Delete Farm Record"
-        message="Are you sure you want to delete this farm? Associated crops will be removed and linked marketplace products will be archived."
+        message="Are you sure you want to delete this farm? Associated crops will be removed. Delete linked product listings first."
         confirmText="Delete Farm"
         isLoading={isDeleting}
       />

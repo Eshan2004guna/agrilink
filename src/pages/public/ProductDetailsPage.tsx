@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Product, ProductReview } from '../../types';
+import { Product } from '../../types';
 import { productService } from '../../services/productService';
-import { reviewService } from '../../services/reviewService';
-import { favoritesService } from '../../services/favoritesService';
+import { useFavorites } from '../../context/FavoritesContext';
+import { ProductReviews } from '../../components/marketplace/ProductReviews';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
@@ -19,9 +19,7 @@ import {
   ArrowLeft,
   Minus,
   Plus,
-  Heart,
-  Trash2,
-  MessageSquare
+  Heart
 } from 'lucide-react';
 
 export const ProductDetailsPage: React.FC = () => {
@@ -33,11 +31,8 @@ export const ProductDetailsPage: React.FC = () => {
 
   const [product, setProduct] = useState<Product | null>(null);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
-  const [reviews, setReviews] = useState<ProductReview[]>([]);
-  const [isFav, setIsFav] = useState(false);
-  const [newRating, setNewRating] = useState(5);
-  const [newComment, setNewComment] = useState('');
-  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const favorites=useFavorites();
+  const isFav=!!product && favorites.favoriteIds.includes(product.id);
   const [selectedImage, setSelectedImage] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
@@ -55,19 +50,11 @@ export const ProductDetailsPage: React.FC = () => {
           return;
         }
         setProduct(prod);
-        setQuantity(1);
+        setQuantity(Math.min(1, prod.availableQuantity));
         setSelectedImage(prod.imageUrls[0] || '');
 
-        // Fetch related products & reviews
-        const [related, prodReviews] = await Promise.all([
-          productService.getProducts({ category: prod.category, excludeArchived: true }),
-          reviewService.getReviewsByProduct(prod.id),
-        ]);
+        const related = await productService.getProducts({ category: prod.category, excludeArchived: true });
         setRelatedProducts(related.filter((p) => p.id !== prod.id).slice(0, 3));
-        setReviews(prodReviews);
-        if (user && role === 'BUYER') {
-          setIsFav(favoritesService.isFavorite(user.id, prod.id));
-        }
       } catch (err: any) {
         setError(err.message || 'Failed to load product details');
       } finally {
@@ -108,56 +95,12 @@ export const ProductDetailsPage: React.FC = () => {
     showToast(`Added ${quantity} ${product.unit} of ${product.name} to cart!`, 'success');
   };
 
-  const handleToggleFavorite = () => {
+  const handleToggleFavorite = async () => {
     if (!user || role !== 'BUYER') return;
-    const updated = favoritesService.toggleFavorite(user.id, product.id);
-    const nowFav = updated.includes(product.id);
-    setIsFav(nowFav);
-    showToast(nowFav ? 'Saved to favorites!' : 'Removed from favorites.', 'info');
-  };
-
-  const handleReviewSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    setIsSubmittingReview(true);
     try {
-      await reviewService.addReview({
-        productId: product.id,
-        userId: user.id,
-        userName: `${user.firstName} ${user.lastName}`,
-        rating: newRating,
-        comment: newComment,
-      });
-      setNewComment('');
-      setNewRating(5);
-      const [updatedReviews, updatedProd] = await Promise.all([
-        reviewService.getReviewsByProduct(product.id),
-        productService.getProductById(product.id),
-      ]);
-      setReviews(updatedReviews);
-      if (updatedProd) setProduct(updatedProd);
-      showToast('Thank you! Your review has been posted.', 'success');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to submit review.', 'error');
-    } finally {
-      setIsSubmittingReview(false);
-    }
-  };
-
-  const handleDeleteReview = async (reviewId: string) => {
-    if (!user) return;
-    try {
-      await reviewService.deleteReview(reviewId, user.id, role === 'ADMIN');
-      const [updatedReviews, updatedProd] = await Promise.all([
-        reviewService.getReviewsByProduct(product.id),
-        productService.getProductById(product.id),
-      ]);
-      setReviews(updatedReviews);
-      if (updatedProd) setProduct(updatedProd);
-      showToast('Review deleted.', 'info');
-    } catch (err: any) {
-      showToast(err.message || 'Could not delete review.', 'error');
-    }
+      await favorites.setFavorite(product.id,!isFav);
+      showToast(isFav ? 'Removed from favorites.' : 'Saved to favorites!', 'info');
+    } catch(err) { showToast(err instanceof Error?err.message:'Unable to update favorites','error'); }
   };
 
   return (
@@ -208,10 +151,10 @@ export const ProductDetailsPage: React.FC = () => {
               <span className="px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full uppercase tracking-wider">
                 {product.category}
               </span>
-              {product.rating && (
+              {product.rating != null && (
                 <div className="flex items-center gap-1 text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
                   <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                  <span>{product.rating} Rating</span>
+                  <span>{product.rating} · {product.reviewCount??0} reviews</span>
                 </div>
               )}
             </div>
@@ -268,6 +211,9 @@ export const ProductDetailsPage: React.FC = () => {
               isOutOfStock ? (
                 <div className="p-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs font-bold text-center">
                   This product is currently {product.status === 'ARCHIVED' ? 'archived' : 'out of stock'}.
+                  <div className="mt-3">
+                    <Button variant="outline" size="sm" onClick={handleToggleFavorite} disabled={favorites.isLoading||favorites.isSaving||!!favorites.error} aria-pressed={isFav} title={favorites.error||undefined} leftIcon={<Heart className={`w-4 h-4 ${isFav?'fill-red-500 text-red-500':''}`}/>}>{isFav?'Saved':'Save to favorites'}</Button>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -305,6 +251,9 @@ export const ProductDetailsPage: React.FC = () => {
                       variant="outline"
                       size="lg"
                       onClick={handleToggleFavorite}
+                      disabled={favorites.isLoading||favorites.isSaving||!!favorites.error}
+                      aria-pressed={isFav}
+                      title={favorites.error||undefined}
                       leftIcon={<Heart className={`w-5 h-5 ${isFav ? 'fill-red-500 text-red-500' : ''}`} />}
                       className={isFav ? 'border-red-300 text-red-600 bg-red-50 hover:bg-red-100' : ''}
                     >
@@ -315,99 +264,17 @@ export const ProductDetailsPage: React.FC = () => {
               )
             ) : (
               <div className="p-3.5 bg-slate-50 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold text-center">
-                Preview mode ({role}). Sign in with a Buyer account to purchase this product.
+                Sign in with a Buyer account to shop from the marketplace.
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Customer Reviews & Ratings Section */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-2xs space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
-          <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-emerald-700" />
-            <span>Customer Reviews & Ratings ({reviews.length})</span>
-          </h3>
-          {product.rating && (
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
-              <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-              {product.rating} Average Rating
-            </span>
-          )}
-        </div>
-
-        {canPurchase && (
-          <form onSubmit={handleReviewSubmit} className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-sm font-bold text-slate-800">Leave a Review</span>
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setNewRating(star)}
-                    aria-label={`Rate ${star} stars`}
-                    className="p-0.5 cursor-pointer"
-                  >
-                    <Star
-                      className={`w-5 h-5 ${star <= newRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-            <textarea
-              rows={2}
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              placeholder="Share feedback on freshness, packaging, or delivery..."
-              className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm focus:ring-2 focus:ring-emerald-600 outline-none"
-              required
-            />
-            <div className="flex justify-end">
-              <Button type="submit" variant="primary" size="sm" isLoading={isSubmittingReview}>
-                Post Review
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {reviews.length === 0 ? (
-          <p className="text-sm text-slate-500 text-center py-6">No reviews yet. Be the first buyer to review this harvest!</p>
-        ) : (
-          <div className="space-y-3">
-            {reviews.map((rev) => (
-              <div key={rev.id} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/50 flex items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <strong className="text-sm font-bold text-slate-900">{rev.userName}</strong>
-                    <span className="inline-flex items-center gap-0.5">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <Star
-                          key={s}
-                          className={`w-3.5 h-3.5 ${s <= rev.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
-                        />
-                      ))}
-                    </span>
-                    <span className="text-xs text-slate-400">{new Date(rev.createdAt).toLocaleDateString()}</span>
-                  </div>
-                  <p className="text-sm text-slate-600 leading-relaxed">{rev.comment}</p>
-                </div>
-                {(role === 'ADMIN' || user?.id === rev.userId) && (
-                  <button
-                    onClick={() => handleDeleteReview(rev.id)}
-                    aria-label="Delete review"
-                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <ProductReviews key={`${product.id}:${user?.id??'guest'}`} productId={product.id} onChanged={async()=>{
+        const refreshed=await productService.getProductById(product.id);
+        if(refreshed)setProduct(refreshed);
+      }} />
 
       {/* Related Products Section */}
       {relatedProducts.length > 0 && (

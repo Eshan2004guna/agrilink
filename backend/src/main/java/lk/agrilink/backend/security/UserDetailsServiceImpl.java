@@ -26,7 +26,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 user.getEmail(),
                 user.getPasswordHash(),
                 user.getRole(),
-                user.getStatus()
+                user.getStatus(),
+                user.getSessionRevision()
         );
     }
 }

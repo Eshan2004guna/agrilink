@@ -5,6 +5,7 @@ import { farmService } from '../../services/farmService';
 import { productService } from '../../services/productService';
 import { orderService } from '../../services/orderService';
 import { User, Farm, Product, Order } from '../../types';
+import { ErrorMessage } from '../../components/feedback/ErrorMessage';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
 import { ShieldCheck } from 'lucide-react';
@@ -15,15 +16,16 @@ export const AdminDashboardPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadAdminMetrics = async () => {
+  const loadAdminMetrics = async () => {
       setIsLoading(true);
+      setError(null);
       try {
         const [userData, farmData, prodData, orderData] = await Promise.all([
           userService.getAllUsers(),
-          farmService.getFarms(),
-          productService.getProducts(),
+          farmService.getAdminFarms(),
+          productService.getAdminProducts(),
           orderService.getOrders('ADMIN'),
         ]);
         setUsers(userData);
@@ -31,17 +33,18 @@ export const AdminDashboardPage: React.FC = () => {
         setProducts(prodData);
         setOrders(orderData);
       } catch (err) {
-        console.error(err);
+        setError(err instanceof Error ? err.message : "Unable to load administration metrics");
       } finally {
         setIsLoading(false);
       }
     };
-    loadAdminMetrics();
-  }, []);
+  useEffect(() => { void loadAdminMetrics(); }, []);
 
   if (isLoading) {
     return <LoadingSpinner fullPage message="Loading platform administration overview..." />;
   }
+
+  if (error) return <ErrorMessage message={error} onRetry={loadAdminMetrics} />;
 
   const farmerCount = users.filter((u) => u.role === 'FARMER').length;
   const buyerCount = users.filter((u) => u.role === 'BUYER').length;
@@ -66,7 +69,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="flex flex-col items-start sm:items-end gap-1.5 bg-white/10 p-3.5 rounded-2xl border border-white/10 backdrop-blur-md">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
-            <span className="text-xs font-bold text-emerald-200">Demo Mode (Local Storage)</span>
+            <span className="text-xs font-bold text-emerald-200">Database-backed administration</span>
           </div>
           <span className="text-[11px] text-slate-300">Order Volume: <strong className="text-white">Rs. {totalVolume.toLocaleString()}</strong></span>
         </div>
@@ -89,7 +92,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
           <span className="text-[10px] font-bold uppercase text-slate-400">Buyers</span>
           <div className="text-2xl font-black text-blue-700">{buyerCount}</div>
-          <span className="text-[11px] text-slate-400 block">Active</span>
+          <span className="text-[11px] text-slate-400 block">Registered</span>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-1">

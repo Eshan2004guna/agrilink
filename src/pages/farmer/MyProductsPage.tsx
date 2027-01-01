@@ -24,6 +24,7 @@ export const MyProductsPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   // Delete modal
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -36,15 +37,17 @@ export const MyProductsPage: React.FC = () => {
   const loadProducts = async () => {
     if (!user) return;
     setIsLoading(true);
+    setLoadError("");
     try {
       const [data, cats] = await Promise.all([
-        productService.getProducts({ farmerId: user.id }),
+        productService.getFarmerProducts(user.id),
         categoryService.getCategories(),
       ]);
       setProducts(data);
       setCategoryOptions(['All', ...cats.map((c) => c.name)]);
     } catch (err) {
-      console.error(err);
+      setProducts([]);
+      setLoadError(err instanceof Error ? err.message : "Unable to load products");
     } finally {
       setIsLoading(false);
     }
@@ -119,6 +122,8 @@ export const MyProductsPage: React.FC = () => {
       {/* Products Table */}
       {isLoading ? (
         <LoadingSpinner fullPage={false} message="Loading your produce listings..." />
+      ) : loadError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-white p-5 space-y-3"><p className="text-sm text-red-700">{loadError}</p><button className="text-sm underline" onClick={loadProducts}>Retry</button></div>
       ) : filteredProducts.length === 0 ? (
         <EmptyState
           icon={<Package className="w-10 h-10" />}

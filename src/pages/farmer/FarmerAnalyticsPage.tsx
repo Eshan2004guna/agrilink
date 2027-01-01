@@ -1,314 +1,92 @@
-import React, { useEffect, useState } from 'react';
-import {
-  farmerAnalyticsService,
-  FinancialOverview,
-  CropFinancialSummary,
-  ExpenseItem,
-} from '../../services/farmerAnalyticsService';
-import { orderService } from '../../services/orderService';
+import { useEffect, useState } from 'react';
+import { farmerAnalyticsService, type FarmerAnalytics } from '../../services/farmerAnalyticsService';
 import { useAuth } from '../../context/AuthContext';
-import { Order } from '../../types';
+import { useNotifications } from '../../context/NotificationContext';
 import { LogExpenseModal } from '../../components/farmer/LogExpenseModal';
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner';
 import { Button } from '../../components/common/Button';
-import {
-  TrendingUp,
-  DollarSign,
-  PieChart,
-  Sprout,
-  BarChart3,
-  PlusCircle,
-  Award,
-  ArrowUpRight,
-  ShieldCheck,
-  Receipt,
-  Sparkles
-} from 'lucide-react';
+import { BarChart3, DollarSign, Receipt, Sprout, ShoppingBag, PlusCircle, Trash2 } from 'lucide-react';
 
-export const FarmerAnalyticsPage: React.FC = () => {
-  const { user } = useAuth();
-  const [overview, setOverview] = useState<FinancialOverview | null>(null);
-  const [crops, setCrops] = useState<CropFinancialSummary[]>([]);
-  const [expenseLogs, setExpenseLogs] = useState<ExpenseItem[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isLogModalOpen, setIsLogModalOpen] = useState(false);
-
-  const loadAnalyticsData = async () => {
-    setIsLoading(true);
-    try {
-      const [ovData, cropData, expData, orderData] = await Promise.all([
-        farmerAnalyticsService.getFinancialOverview(user?.id),
-        farmerAnalyticsService.getCropSummaries(user?.id),
-        farmerAnalyticsService.getExpenseLogs(user?.id),
-        user ? orderService.getOrders('FARMER', user.id) : Promise.resolve([]),
-      ]);
-      setOverview(ovData);
-      setCrops(cropData);
-      setExpenseLogs(expData);
-      setOrders(orderData);
-    } catch (err) {
-      console.error('Failed to load farmer analytics:', err);
-    } finally {
-      setIsLoading(false);
-    }
+const money=(n:number)=>`Rs. ${n.toLocaleString('en-LK',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+export const FarmerAnalyticsPage=()=>{
+  const {user}=useAuth();
+  const {showToast}=useNotifications();
+  const [data,setData]=useState<FarmerAnalytics|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState<string|null>(null);
+  const [isLogModalOpen,setIsLogModalOpen]=useState(false);
+  const [reload,setReload]=useState(0);
+  const [deleting,setDeleting]=useState<string|null>(null);
+  useEffect(()=>{
+    let active=true;
+    setLoading(true);setError(null);setData(null);
+    if(!user){setLoading(false);return;}
+    farmerAnalyticsService.getAnalytics(user.id)
+      .then(snapshot=>{if(active)setData(snapshot);})
+      .catch(e=>{if(active)setError(e instanceof Error?e.message:'Unable to load analytics');})
+      .finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;};
+  },[user?.id,reload]);
+  const removeExpense=async(id:string)=>{
+    if(!window.confirm('Remove this expense from your recorded costs?'))return;
+    setDeleting(id);
+    try{await farmerAnalyticsService.deleteExpenseLog(id);showToast('Expense removed','success');setReload(n=>n+1);}
+    catch(err){showToast(err instanceof Error?err.message:'Unable to remove expense','error');}
+    finally{setDeleting(null);}
   };
-
-  useEffect(() => {
-    loadAnalyticsData();
-  }, [user]);
-
-  const activeOrders = orders.filter((o) => o.status !== 'CANCELLED');
-  const orderRevenue = activeOrders.reduce((sum, o) => {
-    const farmerItems = user ? o.items.filter((i) => i.farmerId === user.id) : o.items;
-    return sum + farmerItems.reduce((s, item) => s + item.price * item.quantity, 0);
-  }, 0);
-  const deliveredOrdersCount = orders.filter((o) => o.status === 'DELIVERED').length;
-
-  if (isLoading) {
-    return <LoadingSpinner fullPage message="Loading yield & financial analytics..." />;
-  }
-
-  return (
-    <div className="space-y-8 pb-12">
-      {/* Header & Quick Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 mb-1">
-            <BarChart3 className="w-3.5 h-3.5" />
-            Financial Intelligence
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Crop Yield & Financial Analytics
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Track cultivation costs, net profit margins, and harvest efficiency per acre.
-          </p>
-        </div>
-
-        <Button
-          variant="primary"
-          onClick={() => setIsLogModalOpen(true)}
-          leftIcon={<PlusCircle className="w-4 h-4" />}
-          className="bg-emerald-700 hover:bg-emerald-800 shadow-md shrink-0"
-        >
-          Log Cultivation Expense
-        </Button>
+  if(loading)return <LoadingSpinner fullPage message="Calculating database-backed farm analytics..."/>;
+  if(error||!data)return <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 p-6 text-red-800 space-y-3"><p>{error||'Analytics are unavailable.'}</p><Button variant="outline" onClick={()=>setReload(n=>n+1)}>Retry</Button></div>;
+  const {overview,crops,expenses,productSales}=data;
+  return <div className="space-y-7 pb-12">
+    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-2"><BarChart3 className="w-7 h-7 text-emerald-700"/> Farm Sales & Expenses</h1>
+        <p className="text-sm text-slate-500 mt-1">Delivered marketplace sales and cultivation expenses recorded for your account.</p>
       </div>
-
-      {/* Actual Marketplace Sales Summary (from local orders) */}
-      <div className="bg-white rounded-2xl border border-emerald-200 p-5 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">Marketplace Order Sales</span>
-          <div className="text-2xl font-black text-slate-900 mt-0.5">Rs. {orderRevenue.toLocaleString()}</div>
-          <span className="text-xs text-slate-500">From your {activeOrders.length} non-cancelled order(s)</span>
-        </div>
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Delivered Orders</span>
-          <div className="text-xl font-extrabold text-emerald-700 mt-0.5">{deliveredOrdersCount}</div>
-          <span className="text-xs text-slate-500">Out of {orders.length} total order(s)</span>
-        </div>
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
-          <strong>Note:</strong> Crop revenue/yield cards below use <strong>sample demo baselines</strong> combined with your saved expense logs.
-        </div>
-      </div>
-
-      {/* Top 4 Financial Metric Cards */}
-      {overview && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {/* Card 1: Total Revenue */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-2 relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Harvest Revenue</span>
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
-                <DollarSign className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="text-2xl font-black text-slate-900">
-              Rs. {overview.totalRevenue.toLocaleString()}
-            </div>
-            <p className="text-[11px] text-emerald-700 font-medium flex items-center gap-1">
-              <ArrowUpRight className="w-3.5 h-3.5" /> Across {overview.activeCropsCount} active crop fields
-            </p>
-          </div>
-
-          {/* Card 2: Cultivation Costs */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-2 relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Cultivation Costs</span>
-              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
-                <Receipt className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="text-2xl font-black text-slate-900">
-              Rs. {overview.totalExpenses.toLocaleString()}
-            </div>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Seeds, labor, irrigation & transport
-            </p>
-          </div>
-
-          {/* Card 3: Net Profit Margin */}
-          <div className="bg-gradient-to-br from-emerald-900 to-emerald-950 p-5 rounded-2xl text-white shadow-md space-y-2 relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">Net Profit Margin</span>
-              <div className="w-9 h-9 rounded-xl bg-emerald-800 text-emerald-300 flex items-center justify-center font-bold border border-emerald-700">
-                <TrendingUp className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="text-2xl font-black text-white">
-              Rs. {overview.netProfit.toLocaleString()}
-            </div>
-            <p className="text-[11px] text-emerald-300 font-bold flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" /> {overview.overallProfitMarginPercent}% Profit Margin
-            </p>
-          </div>
-
-          {/* Card 4: Total Harvest Yield */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-2 relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Harvest Yield</span>
-              <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
-                <Sprout className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="text-2xl font-black text-slate-900">
-              {overview.totalYieldKg.toLocaleString()} <span className="text-sm font-bold text-slate-500">kg</span>
-            </div>
-            <p className="text-[11px] text-blue-700 font-medium flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" /> High-yield district rating
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Main Section: Crop Breakdown Cards */}
-      <div className="space-y-4">
-        <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-          <PieChart className="w-5 h-5 text-emerald-700" />
-          <span>Profitability & Yield Efficiency per Crop</span>
-        </h2>
-
-        {crops.length === 0 ? (
-          <div className="bg-white p-8 rounded-2xl border border-dashed border-slate-200 text-center text-sm text-slate-500">
-            No crop financial records found for your account yet. Start logging cultivation expenses or adding crops to track profitability.
-          </div>
-        ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {crops.map((crop) => {
-            const yieldDiff = crop.yieldPerAcreKg - crop.districtAverageYieldKg;
-            const yieldDiffPercent = Math.round((yieldDiff / crop.districtAverageYieldKg) * 100);
-
-            return (
-              <div key={crop.cropId} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-5 flex flex-col justify-between">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div>
-                      <h3 className="font-extrabold text-slate-900 text-base">{crop.cropName}</h3>
-                      <span className="text-xs text-slate-500 font-medium">{crop.landAreaAcres} Acres Cultivated</span>
-                    </div>
-                    <span className="font-extrabold text-xs text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-300">
-                      {crop.profitMarginPercent}% Margin
-                    </span>
-                  </div>
-
-                  {/* Financial Metrics */}
-                  <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-100 text-xs">
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold block">Revenue</span>
-                      <span className="font-extrabold text-slate-900 text-sm">Rs. {crop.totalRevenue.toLocaleString()}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold block">Expenses</span>
-                      <span className="font-bold text-amber-700 text-sm">Rs. {crop.totalExpenses.toLocaleString()}</span>
-                    </div>
-                  </div>
-
-                  {/* Profit Bar */}
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-slate-500 font-medium">Net Profit:</span>
-                      <span className="font-black text-emerald-700">Rs. {crop.netProfit.toLocaleString()}</span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden flex">
-                      <div
-                        className="bg-emerald-700 h-full rounded-full transition-all duration-500"
-                        style={{ width: `${crop.profitMarginPercent}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Yield Benchmark Rating */}
-                <div className="pt-3 border-t border-slate-100 space-y-1">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-500 font-medium">Harvest Yield / Acre:</span>
-                    <span className="font-bold text-slate-900">{crop.yieldPerAcreKg.toLocaleString()} kg</span>
-                  </div>
-                  <div className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
-                    <Award className="w-3.5 h-3.5 text-amber-500" />
-                    <span>+{yieldDiffPercent}% above district benchmark ({crop.districtAverageYieldKg} kg/acre)</span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        )}
-      </div>
-
-      {/* Expense Logs Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-            <Receipt className="w-4.5 h-4.5 text-emerald-700" />
-            <span>Recent Cultivation Expenses Log ({expenseLogs.length})</span>
-          </h3>
-          <Button variant="outline" size="sm" onClick={() => setIsLogModalOpen(true)} className="text-xs">
-            + Record Expense
-          </Button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
-                <th className="py-3.5 px-4">Date</th>
-                <th className="py-3.5 px-4">Crop Field</th>
-                <th className="py-3.5 px-4">Category</th>
-                <th className="py-3.5 px-4">Details / Notes</th>
-                <th className="py-3.5 px-4 text-right">Amount (LKR)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {expenseLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3.5 px-4 font-semibold text-slate-700">{log.date}</td>
-                  <td className="py-3.5 px-4 font-bold text-slate-900">{log.cropName}</td>
-                  <td className="py-3.5 px-4">
-                    <span className="font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                      {log.category}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-500">{log.notes || '—'}</td>
-                  <td className="py-3.5 px-4 text-right font-extrabold text-slate-900 text-sm">
-                    Rs. {log.amount.toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Expense Modal */}
-      <LogExpenseModal
-        isOpen={isLogModalOpen}
-        onClose={() => setIsLogModalOpen(false)}
-        farmerId={user?.id || ''}
-        crops={crops.map((c) => ({ id: c.cropId, name: c.cropName }))}
-        onExpenseAdded={loadAnalyticsData}
-      />
+      <Button disabled={!crops.length} onClick={()=>setIsLogModalOpen(true)} leftIcon={<PlusCircle className="w-4 h-4"/>}>Log Cultivation Expense</Button>
+    </header>
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {[
+        {label:'Delivered order value',value:money(overview.totalRevenue),detail:`${overview.deliveredOrders} delivered out of ${overview.totalOrders} orders`,icon:DollarSign},
+        {label:'Recorded cultivation costs',value:money(overview.totalExpenses),detail:`${expenses.length} recorded expense entries`,icon:Receipt},
+        {label:'Net recorded contribution',value:money(overview.netContribution),detail:overview.contributionMarginPercent==null?'Margin unavailable without sales':`${overview.contributionMarginPercent}% of delivered order value`,icon:BarChart3},
+        {label:'Pending order value',value:money(overview.pendingOrderValue),detail:'Not included in delivered revenue',icon:ShoppingBag}
+      ].map(({label,value,detail,icon:Icon},i)=><div key={label} className={`rounded-2xl border p-5 space-y-2 ${i===2?'bg-emerald-900 border-emerald-900 text-white':'bg-white border-slate-200 text-slate-900'}`}>
+        <div className="flex justify-between items-center gap-2"><span className={`text-xs font-bold ${i===2?'text-emerald-200':'text-slate-500'}`}>{label}</span><Icon className={`w-5 h-5 ${i===2?'text-emerald-200':'text-emerald-700'}`}/></div>
+        <p className="text-2xl font-extrabold break-words">{value}</p>
+        <p className={`text-xs ${i===2?'text-emerald-100':'text-slate-500'}`}>{detail}</p>
+      </div>)}
     </div>
-  );
+    <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 p-4 text-sm">
+      Delivered order value is not payment confirmation. Contribution subtracts logged costs only, not all business profit. Product sales are not attributed to individual crop fields because there is no verified crop-to-product link.
+    </div>
+    <section className="bg-white rounded-2xl border border-slate-200 p-5">
+      <h2 className="font-bold text-slate-900 text-lg flex gap-2 items-center"><ShoppingBag className="w-5 h-5 text-emerald-700"/> Delivered sales by product</h2>
+      {productSales.length===0?<p className="py-6 text-sm text-slate-500">No delivered marketplace orders yet.</p>:<div className="overflow-x-auto mt-4"><table className="w-full text-left text-sm">
+        <thead className="text-xs text-slate-500 bg-slate-50"><tr><th className="p-3">Product</th><th className="p-3">Sold quantity</th><th className="p-3 text-right">Delivered value</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">{productSales.map(p=><tr key={p.productId}><td className="p-3 font-semibold">{p.productName}</td><td className="p-3">{p.quantity.toLocaleString()} {p.unit}</td><td className="p-3 text-right font-bold text-emerald-700">{money(p.totalRevenue)}</td></tr>)}</tbody>
+      </table></div>}
+    </section>
+    <section className="space-y-4">
+      <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><Sprout className="w-5 h-5 text-emerald-700"/> Crop costs <span className="text-xs font-medium text-slate-500">({overview.activeCropsCount} active crops)</span></h2>
+      {!crops.length?<div className="bg-white rounded-2xl border border-dashed border-slate-200 text-sm text-slate-500 p-6">Create a crop first to record its cultivation expenses.</div>:<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {crops.map(c=><article key={c.cropId} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <div className="flex justify-between gap-2"><div><h3 className="font-bold text-slate-900">{c.cropName}</h3><p className="text-xs text-slate-500">{c.farmName} · {c.status.replaceAll('_',' ')}</p></div><Sprout className="w-5 h-5 text-emerald-600"/></div>
+          <p className="text-xs text-slate-500">Recorded crop quantity: {c.recordedQuantity.toLocaleString()} {c.unit}</p>
+          <div className="text-2xl font-extrabold text-slate-900">{money(c.totalExpenses)}</div>
+          {Object.entries(c.expensesByCategory).length===0?<p className="text-xs text-slate-500">No expenses recorded for this crop.</p>:<div className="space-y-2">
+            {Object.entries(c.expensesByCategory).map(([label,amount])=><div key={label} className="space-y-1"><div className="flex items-center justify-between text-xs gap-2"><span>{label}</span><span className="font-semibold">{money(amount)}</span></div><div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-emerald-600 rounded-full" style={{width:`${c.totalExpenses>0?amount/c.totalExpenses*100:0}%`}}/></div></div>)}
+          </div>}
+        </article>)}
+      </div>}
+    </section>
+    <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+      <div className="p-5 border-b border-slate-200 flex justify-between gap-2 items-center"><h2 className="font-bold text-slate-900 flex gap-2 items-center"><Receipt className="w-5 h-5 text-emerald-700"/> Expense ledger ({expenses.length})</h2><Button size="sm" variant="outline" disabled={!crops.length} onClick={()=>setIsLogModalOpen(true)}>Record Expense</Button></div>
+      {expenses.length===0?<p className="p-6 text-sm text-slate-500">No cultivation expenses recorded.</p>:<div className="overflow-x-auto"><table className="text-xs w-full text-left">
+        <thead className="text-slate-500 bg-slate-50"><tr><th className="p-3">Date</th><th className="p-3">Crop / Farm</th><th className="p-3">Category</th><th className="p-3">Notes</th><th className="p-3 text-right">Amount</th><th className="p-3">Action</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">{expenses.map(e=><tr key={e.id}><td className="p-3 whitespace-nowrap">{e.date}</td><td className="p-3"><span className="block font-semibold">{e.cropName}</span><span className="text-slate-500">{e.farmName}{!e.cropId?' · Removed crop':''}</span></td><td className="p-3">{e.category}</td><td className="p-3 text-slate-600 break-words max-w-xs">{e.notes||'—'}</td><td className="p-3 font-bold text-right whitespace-nowrap">{money(e.amount)}</td><td className="p-3"><Button variant="ghost" size="sm" title="Remove expense" aria-label="Remove expense" isLoading={deleting===e.id} disabled={deleting!==null} onClick={()=>void removeExpense(e.id)} leftIcon={<Trash2 className="w-4 h-4"/>}/></td></tr>)}</tbody>
+      </table></div>}
+    </section>
+    <LogExpenseModal isOpen={isLogModalOpen} onClose={()=>setIsLogModalOpen(false)} crops={crops.map(c=>({id:c.cropId,name:c.cropName+' · '+c.farmName}))} onExpenseAdded={()=>setReload(n=>n+1)}/>
+  </div>;
 };

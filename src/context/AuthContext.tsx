@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, UserRole } from '../types';
 import { authService } from '../services/authService';
-import { INITIAL_USERS } from '../mock/initialData';
+import { getSessionGeneration, subscribeSessionExpired } from '../services/apiClient';
 
 interface AuthContextType {
   user: User | null;
@@ -9,10 +9,10 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password?: string) => Promise<User>;
-  register: (data: any) => Promise<User>;
+  register: (data: Parameters<typeof authService.register>[0]) => Promise<User>;
   logout: () => Promise<void>;
   updateUser: (updates: Partial<User>) => Promise<void>;
-  switchRoleForDemo: (role: UserRole | 'GUEST') => Promise<void>;
+  forgetSession: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -22,18 +22,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    const generation = getSessionGeneration();
+    const unsubscribe = subscribeSessionExpired(() => setUser(null));
     const initUser = async () => {
       try {
         const stored = await authService.getCurrentUser();
-        setUser(stored);
+        if (active && generation === getSessionGeneration()) setUser(stored);
       } catch (err) {
         console.error('Failed to get auth user:', err);
-        setUser(null);
+        if(active && generation === getSessionGeneration()) setUser(null);
       } finally {
-        setIsLoading(false);
+        if(active) setIsLoading(false);
       }
     };
-    initUser();
+    void initUser();
+    return () => { active=false; unsubscribe(); };
   }, []);
 
   const login = async (email: string, password?: string) => {
@@ -42,10 +46,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return loggedIn;
   };
 
-  const register = async (data: any) => {
-    const registered = await authService.register(data);
-    setUser(registered);
-    return registered;
+  const register = async (data: Parameters<typeof authService.register>[0]) => {
+    return authService.register(data);
   };
 
   const logout = async () => {
@@ -55,18 +57,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateUser = async (updates: Partial<User>) => {
     if (!user) return;
+    const generation = getSessionGeneration();
     const updated = await authService.updateProfile(user.id, updates);
-    setUser(updated);
+    if(generation === getSessionGeneration()) setUser(updated);
   };
 
-  const switchRoleForDemo = async (targetRole: UserRole | 'GUEST') => {
-    if (targetRole === 'GUEST') {
-      await logout();
-      return;
-    }
-    const sample = INITIAL_USERS.find((u) => u.role === targetRole) || INITIAL_USERS[0];
-    await login(sample.email);
-  };
+  const forgetSession = () => setUser(null);
 
   return (
     <AuthContext.Provider
@@ -79,7 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         logout,
         updateUser,
-        switchRoleForDemo,
+        forgetSession,
       }}
     >
       {children}

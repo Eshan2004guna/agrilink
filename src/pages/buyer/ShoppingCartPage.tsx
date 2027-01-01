@@ -29,7 +29,7 @@ export const ShoppingCartPage: React.FC = () => {
       <div className="flex items-center justify-between border-b border-slate-200 pb-4">
         <div>
           <h1 className="text-3xl font-extrabold text-slate-900">Your Produce Shopping Cart</h1>
-          <p className="text-xs text-slate-500 mt-1">Review your direct farm items before proceeding to checkout.</p>
+          <p className="text-xs text-slate-500 mt-1">Review your farm items. Stock is reserved and prices confirmed on checkout.</p>
         </div>
         <button
           onClick={clearCart}
@@ -126,15 +126,16 @@ export const ShoppingCartPage: React.FC = () => {
             </div>
 
             <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
-              <span className="text-sm font-extrabold text-slate-900">Total Payable</span>
+              <span className="text-sm font-extrabold text-slate-900">Estimated total</span>
               <span className="text-2xl font-black text-emerald-700">Rs. {subtotal.toLocaleString()}</span>
             </div>
 
+            <p role="status" className="text-xs text-slate-600">Products from different farmers become separate orders.</p>
             <Button
               variant="primary"
               size="lg"
               className="w-full bg-emerald-700 hover:bg-emerald-800 shadow-lg shadow-emerald-900/10"
-              onClick={() => navigate('/checkout')}
+              onClick={() => navigate("/checkout")}
               rightIcon={<ArrowRight className="w-4 h-4" />}
             >
               Proceed to Delivery Checkout

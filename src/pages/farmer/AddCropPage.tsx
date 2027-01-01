@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { cropService } from '../../services/cropService';
 import { farmService } from '../../services/farmService';
+import { categoryService } from '../../services/categoryService';
 import { Farm, CropStatus } from '../../types';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
@@ -18,12 +19,15 @@ export const AddCropPage: React.FC = () => {
   const { showToast } = useNotifications();
 
   const [farms, setFarms] = useState<Farm[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const [formData, setFormData] = useState(() => ({
     farmId: initialFarmId,
     cropName: '',
-    category: 'Vegetables',
+    category: '',
     plantingDate: new Date().toISOString().split('T')[0],
     expectedHarvestDate: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     quantity: 500,
@@ -37,14 +41,22 @@ export const AddCropPage: React.FC = () => {
   useEffect(() => {
     const loadFarms = async () => {
       if (!user) return;
+      setIsLoading(true);
+      setLoadError('');
       try {
-        const data = await farmService.getFarms(user.id);
+        const [data, categories] = await Promise.all([farmService.getFarms(user.id), categoryService.getCategories()]);
+        setCategoryOptions(categories.map(c => c.name));
+        setFormData(prev => ({ ...prev, category: categories.some(c => c.name === prev.category) ? prev.category : (categories.find(c => c.name === 'Vegetables')?.name ?? categories[0]?.name ?? '') }));
         setFarms(data);
         if (data.length > 0) {
-          setFormData((prev) => (prev.farmId ? prev : { ...prev, farmId: data[0].id }));
+          setFormData((prev) => ({ ...prev, farmId: data.some(f => f.id === prev.farmId) ? prev.farmId : data[0].id }));
         }
       } catch (err) {
-        console.error(err);
+        setFarms([]);
+        setCategoryOptions([]);
+        setLoadError(err instanceof Error ? err.message : 'Unable to load farms and categories');
+      } finally {
+        setIsLoading(false);
       }
     };
     loadFarms();
@@ -56,6 +68,7 @@ export const AddCropPage: React.FC = () => {
 
     const newErrors: Record<string, string> = {};
     if (!formData.farmId) newErrors.farmId = 'Please select a farm';
+    if (!categoryOptions.includes(formData.category)) newErrors.category = 'Select an existing category';
     if (!formData.cropName.trim()) newErrors.cropName = 'Crop name is required';
     if (!formData.plantingDate) newErrors.plantingDate = 'Planting date is required';
     if (!formData.expectedHarvestDate) newErrors.expectedHarvestDate = 'Expected harvest date is required';
@@ -116,6 +129,16 @@ export const AddCropPage: React.FC = () => {
           <p className="text-xs text-slate-500">Log planting schedule, expected yield, and stage.</p>
         </div>
 
+        {isLoading ? <p className="text-sm text-slate-500">Loading your farms...</p> : loadError ? (
+          <p role="alert" className="text-sm text-red-700">{loadError}</p>
+        ) : farms.length === 0 ? (
+          <div className="space-y-2">
+            <p className="text-sm text-slate-600">Register a farm before logging a crop.</p>
+            <Button variant="outline" onClick={() => navigate('/farmer/farms/new')}>Register Farm</Button>
+          </div>
+        ) : null}
+        {!isLoading && !loadError && farms.length > 0 && categoryOptions.length === 0 &&
+          <p role="alert" className="text-sm text-red-700">No categories are available. Ask an administrator to create one.</p>}
         <form onSubmit={handleSubmit} className="space-y-5">
           <Select
             label="Select Farm"
@@ -139,7 +162,9 @@ export const AddCropPage: React.FC = () => {
               label="Category"
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              options={['Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
+              options={[{ value: '', label: 'Select category' }, ...categoryOptions]}
+              error={errors.category}
+              required
             />
           </div>
 
@@ -199,7 +224,7 @@ export const AddCropPage: React.FC = () => {
             <Button variant="ghost" type="button" onClick={() => navigate('/farmer/crops')}>
               Cancel
             </Button>
-            <Button variant="primary" type="submit" isLoading={isSaving} className="bg-emerald-700 hover:bg-emerald-800">
+            <Button variant="primary" type="submit" isLoading={isSaving} disabled={isLoading || Boolean(loadError) || farms.length === 0 || categoryOptions.length === 0} className="bg-emerald-700 hover:bg-emerald-800">
               Save Crop Log
             </Button>
           </div>

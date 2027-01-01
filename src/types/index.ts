@@ -69,7 +69,9 @@ export interface Product {
   imageUrls: string[];
   status: ProductStatus;
   isFeatured?: boolean;
-  rating?: number;
+  moderationHidden?: boolean;
+  rating?: number | null;
+  reviewCount?: number;
   createdAt: string;
 }
 
@@ -79,6 +81,7 @@ export interface Category {
   description: string;
   iconName: string;
   productCount: number;
+  cropCount?: number; // Present on administrator category API responses.
 }
 
 export interface CartItem {
@@ -96,6 +99,7 @@ export interface OrderItem {
   unit: string;
   farmerId: string;
   farmerName: string;
+  lineTotal?: number; // Persisted, rounded monetary subtotal
 }
 
 export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'PROCESSING' | 'READY_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
@@ -135,8 +139,9 @@ export interface Notification {
 export interface ProductReview {
   id: string;
   productId: string;
-  userId: string;
   userName: string;
+  verifiedPurchase: boolean;
+  updatedAt: string;
   rating: number; // 1 to 5
   comment: string;
   createdAt: string;
@@ -146,6 +151,8 @@ export type ActivityCategory = 'USER' | 'PRODUCT' | 'ORDER' | 'CATEGORY' | 'MARK
 
 export interface ActivityLogItem {
   id: string;
+  actorId: string;
+  targetId: string;
   actorName: string;
   actorRole: UserRole | 'SYSTEM';
   action: string;

@@ -46,6 +46,11 @@ public class SecurityProblemHandler implements AuthenticationEntryPoint, AccessD
         );
     }
 
+    public void tooManyRequests(HttpServletRequest request, HttpServletResponse response, long retryAfterSeconds) throws IOException {
+        response.setHeader("Retry-After", Long.toString(retryAfterSeconds));
+        write(response,request,HttpStatus.TOO_MANY_REQUESTS,"Too many authentication requests. Please try again later.");
+    }
+
     private void write(
             HttpServletResponse response,
             HttpServletRequest request,

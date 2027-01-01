@@ -26,6 +26,7 @@ export const MyCropsPage: React.FC = () => {
   const [selectedFarm, setSelectedFarm] = useState('All Farms');
   const [selectedStatus, setSelectedStatus] = useState('All Statuses');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // Delete modal
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -38,6 +39,7 @@ export const MyCropsPage: React.FC = () => {
   const loadData = async () => {
     if (!user) return;
     setIsLoading(true);
+    setLoadError('');
     try {
       const [cropData, farmData] = await Promise.all([
         cropService.getCrops(user.id),
@@ -46,7 +48,9 @@ export const MyCropsPage: React.FC = () => {
       setCrops(cropData);
       setFarms(farmData);
     } catch (err) {
-      console.error(err);
+      setCrops([]);
+      setFarms([]);
+      setLoadError(err instanceof Error ? err.message : 'Unable to load crops');
     } finally {
       setIsLoading(false);
     }
@@ -150,6 +154,11 @@ export const MyCropsPage: React.FC = () => {
       {/* Content Table / Cards */}
       {isLoading ? (
         <LoadingSpinner fullPage={false} message="Loading crop stages..." />
+      ) : loadError ? (
+        <div role="alert" className="bg-white border border-red-200 rounded-xl p-6 space-y-3">
+          <p className="text-sm text-red-700">{loadError}</p>
+          <Button variant="outline" onClick={loadData}>Retry</Button>
+        </div>
       ) : filteredCrops.length === 0 ? (
         <EmptyState
           icon={<Sprout className="w-10 h-10" />}

@@ -138,25 +138,25 @@ export const Footer: React.FC = () => {
         {legalModal === 'privacy' ? (
           <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
             <p>
-              <strong>Demo Environment Notice:</strong> AgriLink Sri Lanka currently operates in frontend demo mode using browser <code>localStorage</code>. No personal data is transmitted to external servers.
+              <strong>Demo Environment Notice:</strong> AgriLink Sri Lanka is a development application. Connected features send account and marketplace information to the configured backend. Your shopping cart is stored in this browser. Password recovery by email is not configured.
             </p>
             <p>
-              Account details, farm records, products, orders, reviews, and favorites remain strictly in your local browser storage and can be cleared anytime.
+              Accounts, farms, crops, products, orders, reviews, favorites, market rates and farmer expenses are stored by the backend. Clearing browser storage does not delete those database records.
             </p>
             <p>
-              Before production deployment, connect a secure backend with encrypted password hashing, HTTPS, and formal privacy compliance.
+              This is a development notice, not a complete production privacy policy. Production deployment and data retention policies require separate review.
             </p>
           </div>
         ) : (
           <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
             <p>
-              <strong>Demo Platform Usage:</strong> AgriLink Sri Lanka connects farmers, buyers, and administrators in a simulated agricultural marketplace workspace.
+              <strong>Demo Platform Usage:</strong> AgriLink Sri Lanka connects farmers, buyers, and administrators in a development marketplace workspace.
             </p>
             <p>
-              Market prices displayed as <em>Reference / Simulated</em> are sample figures for demonstration and should not be used for financial settlement without verifying official Dedicated Economic Centre bulletins.
+              Market prices displayed as <em>Manual Reference</em> are entered by administrators and should not be used for financial settlement without verifying official Dedicated Economic Centre bulletins.
             </p>
             <p>
-              All orders, inventory adjustments, and reviews created in demo mode are stored locally for evaluation.
+              The application persists orders, inventory adjustments and reviews in its configured database; it does not process online payments.
             </p>
           </div>
         )}

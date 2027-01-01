@@ -21,6 +21,8 @@ export const EditProductPage: React.FC = () => {
   const [farms, setFarms] = useState<Farm[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [moderationHidden, setModerationHidden] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -42,9 +44,10 @@ export const EditProductPage: React.FC = () => {
     const loadDetails = async () => {
       if (!id || !user) return;
       setIsLoading(true);
+      setLoadError('');
       try {
         const [prod, farmList, cats] = await Promise.all([
-          productService.getProductById(id),
+          productService.getFarmerProductById(id),
           farmService.getFarms(user.id),
           categoryService.getCategories(),
         ]);
@@ -54,10 +57,11 @@ export const EditProductPage: React.FC = () => {
           setNotFound(true);
         } else {
           setNotFound(false);
+          setModerationHidden(Boolean(prod.moderationHidden));
           setFormData({
             name: prod.name,
             description: prod.description,
-            category: prod.category,
+            category: cats.some(c => c.name === prod.category) ? prod.category : '',
             price: prod.price,
             availableQuantity: prod.availableQuantity,
             unit: prod.unit,
@@ -67,7 +71,8 @@ export const EditProductPage: React.FC = () => {
           });
         }
       } catch (err) {
-        console.error(err);
+        setCategoryOptions([]);
+        setLoadError(err instanceof Error ? err.message : 'Unable to load product and categories');
       } finally {
         setIsLoading(false);
       }
@@ -77,6 +82,13 @@ export const EditProductPage: React.FC = () => {
 
   if (isLoading) {
     return <LoadingSpinner fullPage message="Loading product information..." />;
+  }
+
+  if (loadError) {
+    return <div role="alert" className="p-6 space-y-3 text-center">
+      <p className="text-sm text-red-700">{loadError}</p>
+      <Button variant="outline" onClick={() => navigate('/farmer/products')}>Back to My Products</Button>
+    </div>;
   }
 
   if (notFound) {
@@ -96,6 +108,7 @@ export const EditProductPage: React.FC = () => {
     if (!id) return;
 
     const newErrors: Record<string, string> = {};
+    if (!categoryOptions.includes(formData.category)) newErrors.category = 'Select an existing category';
     if (!formData.name.trim()) newErrors.name = 'Product name is required';
     if (formData.price <= 0) newErrors.price = 'Price must be greater than 0';
     if (formData.availableQuantity < 0) newErrors.availableQuantity = 'Quantity cannot be negative';
@@ -144,6 +157,7 @@ export const EditProductPage: React.FC = () => {
           <p className="text-xs text-slate-500">Update price, stock, and descriptions.</p>
         </div>
 
+        {moderationHidden && <p role="alert" className="text-sm text-amber-800">This listing is hidden by an administrator and remains hidden until restored by an administrator.</p>}
         <form onSubmit={handleSubmit} className="space-y-5">
           <Input
             label="Product Name"
@@ -164,7 +178,9 @@ export const EditProductPage: React.FC = () => {
               label="Category"
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              options={categoryOptions.length ? categoryOptions : ['Vegetables', 'Fruits', 'Spices & Herbs', 'Grains & Rice', 'Coconut Products', 'Tea & Beverage']}
+              options={[{ value: '', label: 'Select category' }, ...categoryOptions]}
+              error={errors.category}
+              required
             />
           </div>
 
@@ -172,6 +188,8 @@ export const EditProductPage: React.FC = () => {
             <Input
               label="Price (Rs. LKR)"
               type="number"
+              min="0.01"
+              step="0.01"
               value={formData.price}
               onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
               required
@@ -179,6 +197,7 @@ export const EditProductPage: React.FC = () => {
             <Input
               label="Available Stock"
               type="number"
+              step="0.001"
               min="0"
               value={formData.availableQuantity}
               onChange={(e) => setFormData({ ...formData, availableQuantity: Number(e.target.value) })}
@@ -219,7 +238,7 @@ export const EditProductPage: React.FC = () => {
             <Button variant="ghost" type="button" onClick={() => navigate('/farmer/products')}>
               Cancel
             </Button>
-            <Button variant="primary" type="submit" isLoading={isSaving} className="bg-emerald-700 hover:bg-emerald-800">
+            <Button variant="primary" type="submit" isLoading={isSaving} disabled={categoryOptions.length === 0} className="bg-emerald-700 hover:bg-emerald-800">
               Save Changes
             </Button>
           </div>

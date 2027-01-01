@@ -21,3 +21,11 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+# Shared MockMvc contexts execute many disposable logins from the same loopback IP.
+app:
+  security:
+    auth:
+      login-limit: 10000
+      registration-limit: 10000
+      password-limit: 10000

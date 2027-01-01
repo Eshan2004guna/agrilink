@@ -15,7 +15,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface ValidPassword {
 
-    String message() default "Password must be 8-72 characters and contain a letter and a number";
+    String message() default "Password must contain at least 8 characters, at most 72 UTF-8 bytes, a letter and a number";
 
     Class<?>[] groups() default {};
 

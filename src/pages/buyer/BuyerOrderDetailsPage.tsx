@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { orderService } from '../../services/orderService';
+import { orderService, nextOrderStatuses } from '../../services/orderService';
+import { useNotifications } from '../../context/NotificationContext';
 import { Order, OrderStatus } from '../../types';
 import { OrderStatusBadge } from '../../components/common/OrderStatusBadge';
 import { Button } from '../../components/common/Button';
@@ -12,6 +13,8 @@ export const BuyerOrderDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const {showToast, refreshNotifications}=useNotifications();
+  const [isCancelling,setIsCancelling]=useState(false);
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -20,14 +23,15 @@ export const BuyerOrderDetailsPage: React.FC = () => {
       if (!id) return;
       setIsLoading(true);
       try {
-        const data = await orderService.getOrderById(id);
+        const data = await orderService.getOrderById(id,"BUYER");
         if (data && user && data.buyerId !== user.id) {
           setOrder(null);
         } else {
           setOrder(data);
         }
       } catch (err) {
-        console.error(err);
+        setOrder(null);
+        showToast(err instanceof Error?err.message:"Unable to load order","error");
       } finally {
         setIsLoading(false);
       }
@@ -50,6 +54,13 @@ export const BuyerOrderDetailsPage: React.FC = () => {
     );
   }
 
+  const cancel=async()=>{
+    if(!window.confirm("Cancel this order and release the reserved stock?"))return;
+    setIsCancelling(true);
+    try{setOrder(await orderService.updateOrderStatus(order.id,'CANCELLED','BUYER'));void refreshNotifications();showToast('Order cancelled','success');}
+    catch(err){showToast(err instanceof Error?err.message:'Unable to cancel order','error');}
+    finally{setIsCancelling(false);}
+  };
   const timelineSteps: { status: OrderStatus; label: string; icon: any }[] = [
     { status: 'PENDING', label: 'Order Placed', icon: Clock },
     { status: 'CONFIRMED', label: 'Farmer Confirmed', icon: CheckCircle2 },
@@ -84,7 +95,10 @@ export const BuyerOrderDetailsPage: React.FC = () => {
               Placed on {new Date(order.createdAt).toLocaleString()}
             </p>
           </div>
-          <OrderStatusBadge status={order.status} />
+          <div className="flex gap-2 items-center">
+            <OrderStatusBadge status={order.status} />
+            {nextOrderStatuses(order.status,'BUYER').includes('CANCELLED') && <Button variant="danger" size="sm" onClick={cancel} isLoading={isCancelling}>Cancel Order</Button>}
+          </div>
         </div>
 
         {/* Visual Order Timeline Progress Bar */}
@@ -162,7 +176,7 @@ export const BuyerOrderDetailsPage: React.FC = () => {
                     <td className="p-3 font-semibold text-slate-700">Rs. {item.price.toLocaleString()} / {item.unit}</td>
                     <td className="p-3 font-bold text-slate-900">{item.quantity} {item.unit}</td>
                     <td className="p-3 text-right font-extrabold text-emerald-700">
-                      Rs. {(item.price * item.quantity).toLocaleString()}
+                      Rs. {(item.lineTotal ?? item.price * item.quantity).toLocaleString()}
                     </td>
                   </tr>
                 ))}
@@ -173,7 +187,7 @@ export const BuyerOrderDetailsPage: React.FC = () => {
 
         <div className="flex justify-end pt-4 border-t border-slate-100">
           <div className="text-right">
-            <span className="text-xs text-slate-500 block">Total Amount Paid</span>
+            <span className="text-xs text-slate-500 block">Order Total (direct settlement)</span>
             <div className="text-2xl font-black text-emerald-700">
               Rs. {order.totalAmount.toLocaleString()}
             </div>

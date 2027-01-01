@@ -9,7 +9,6 @@ import { DollarSign, CheckCircle2 } from 'lucide-react';
 interface LogExpenseModalProps {
   isOpen: boolean;
   onClose: () => void;
-  farmerId: string;
   crops: Array<{ id: string; name: string }>;
   onExpenseAdded: () => void;
 }
@@ -17,13 +16,12 @@ interface LogExpenseModalProps {
 export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
   isOpen,
   onClose,
-  farmerId,
   crops,
   onExpenseAdded,
 }) => {
   const { showToast } = useNotifications();
 
-  const [selectedCropId, setSelectedCropId] = useState(crops[0]?.id || 'crop-1');
+  const [selectedCropId, setSelectedCropId] = useState(crops[0]?.id || '');
 
   useEffect(() => {
     if (isOpen && crops.length > 0 && !crops.some((c) => c.id === selectedCropId)) {
@@ -45,20 +43,19 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!amount || parseFloat(amount) <= 0) {
+    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
       setError('Please enter a valid expense amount.');
       return;
     }
 
-    const matchedCrop = crops.find((c) => c.id === selectedCropId) || crops[0];
+    const matchedCrop = crops.find((c) => c.id === selectedCropId);
+    if(!matchedCrop){setError("Choose a crop you own.");return;}
 
     setIsLoading(true);
     setError(null);
     try {
       await farmerAnalyticsService.addExpenseLog({
-        farmerId,
-        cropId: matchedCrop.id,
-        cropName: matchedCrop.name,
+              cropId: matchedCrop.id,
         category,
         amount: parseFloat(amount),
         notes,
@@ -127,7 +124,7 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
         {/* Amount Input */}
         <Input
           label="Expense Amount (LKR)"
-          type="number"
+          type="number" min="0.01" step="0.01"
           placeholder="e.g. 45000"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -139,7 +136,7 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
         <div className="space-y-1.5">
           <label className="block text-xs font-bold text-slate-700">Expense Details / Receipt Notes</label>
           <textarea
-            rows={2}
+            rows={2} maxLength={1000}
             placeholder="e.g. 50kg organic NPK fertilizer bags & drip line repairs"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -153,6 +150,7 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
           size="lg"
           className="w-full bg-emerald-700 hover:bg-emerald-800 shadow-md mt-2"
           isLoading={isLoading}
+          disabled={!crops.length}
           rightIcon={<CheckCircle2 className="w-4 h-4" />}
         >
           Record Financial Expense
