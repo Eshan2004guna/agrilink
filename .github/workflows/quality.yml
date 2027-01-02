@@ -40,3 +40,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and smoke test the packaged production app
+        run: bash scripts/CheckContainerLive.sh

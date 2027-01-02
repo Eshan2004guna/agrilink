@@ -339,3 +339,16 @@ roles without replacing those tests. It uses temporary local Edge profiles,
 disposable accounts and database assertions. Application logic and SQL
 migrations are unchanged. Browser execution is pending on Windows;
 the runner is not a production security assessment. See README for startup.
+
+### Phase 11: single-origin deployment preparation
+
+Phase 09 was verified by the developer on Windows: every real-browser
+Farmer, Buyer and Admin acceptance check passed, including PostgreSQL
+persistence, role guards, suspension/reactivation and fixture cleanup.
+The merged local release candidate tag is v1.0.0-rc.1.
+
+Phase 11 adds a Docker build, a prod-only explicit React route forwarder,
+a Render demo Blueprint (external Neon DB), and a Docker/PostgreSQL CI
+smoke test. The existing API paths, DB schema and dev startup remain
+unchanged. The cloud configuration is prepared; the Java 25 container build,
+GitHub Actions and actual cloud deployment still require verification.
