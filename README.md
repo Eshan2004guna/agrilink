@@ -370,3 +370,49 @@ interrupt the script during cleanup. No passwords are requested or printed.
 A full pass is required before release. External image/font requests are
 blocked by this runner; separately inspect real images, accessibility,
 responsive layouts and major workflows visually before public deployment.
+
+### Phase 11 — Cloud demo deployment
+
+The multi-stage Dockerfile builds the existing React application and embeds
+its Vite output in the Spring Boot jar. The prod-only route controller handles
+known client deep links; API permissions, CSRF, and Secure session cookies are
+unchanged. The Render Blueprint creates a single free web demo service in
+Singapore. A separate **new** Neon PostgreSQL database is required; no local
+accounts, orders, or passwords are transferred. The database is initialized
+by Flyway V1–V10. Review the free-plan limits and capacity before using real
+customer data or considering paid production hosting.
+
+1. Run the existing Maven and npm tests and build; GitHub Actions also builds
+   the Linux container and runs the production smoke test using a disposable
+   PostgreSQL container. The script can run locally in Bash with Docker if
+   installed: `bash scripts/CheckContainerLive.sh`.
+2. Commit this configuration on a feature branch, merge after CI passes, and
+   push to GitHub.
+3. Create a dedicated Neon project/branch/database in a nearby region. In
+   Neon Console choose a **direct** connection (pooling off) for Flyway.
+   Keep all DB credentials private. Set Render's three secret variables
+   using the JDBC host, database, username, and password from Neon:
+   - DB_URL: `jdbc:postgresql://YOUR-DIRECT-HOST/YOUR-DATABASE?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory`
+   - DB_USERNAME: the database role name from Neon.
+   - DB_PASSWORD: the corresponding password, entered only in Render.
+   The JDBC URL does not contain a username or password. The Java SSL factory
+   uses the JVM trust store and verify-full checks the host certificate.
+4. Create the Render Blueprint from the merged repository; review the plan,
+   region, and service identity before approving creation. Auto-deploy is
+   disabled until you intentionally change it. Render supplies PORT and the
+   public HTTPS URL. The prod CORS allowlist defaults to that URL if no
+   explicit CORS_ALLOWED_ORIGINS is supplied. Forwarded IP headers remain
+   untrusted. Do not add a wildcard origin.
+5. After deploy, check /api/health, /login, refresh a protected page and verify
+   signup/login/logout on the actual HTTPS origin. Provision any permanent
+   administrator separately using a controlled, owner-authorized database
+   operation; public registration cannot create one. Never promote arbitrary
+   existing users. Do not run the local destructive-fixture smoke tests on
+   the cloud database.
+
+Render Free is appropriate for a portfolio/demo, not production SLA:
+cold starts, resource/usage limits and in-process sessions mean sign-in may
+be lost after a restart or deploy. Rate limiting remains process-local and
+may see the shared reverse-proxy address. Real production would require a
+review of capacity, rate limits, origin setup, backup/restore, admin
+provisioning, and monitoring.
